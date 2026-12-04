@@ -124,3 +124,5 @@ Send the encrypted file to **lightjunction.me@gmail.com**. Never send private ke
 Original material uses [AUL 1.0-draft.1](LICENSE), a custom draft not approved by OSI. Earlier MIT grants and third-party terms remain valid; see [LICENSING.md](LICENSING.md).
 -->
 <img alt="LIghtJUNction — four assertions, README, source, and file size." src="https://media.githubusercontent.com/media/LIghtJUNction/lightjunction/main/profile/profile.gif" width="100%">
+
+[Open-source project index](https://lightjunction.github.io/index/) · [Project Z documentation](https://lightjunction.github.io/project-z-site/)
