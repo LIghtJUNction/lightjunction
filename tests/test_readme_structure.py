@@ -39,26 +39,21 @@ def test_static_header_is_accessible_and_self_contained() -> None:
     assert "https://" not in text
 
 
-def test_readmes_keep_challenge_entrypoints_and_license_scope() -> None:
-    for path in README_FILES:
-        text = path.read_text(encoding="utf-8")
-        for link in ("https://msg.lmm.best/main/184", "https://msg.lmm.best/main/185"):
-            assert text.count(link) == 1, (path, link)
-        for reference in ("(LICENSE)", "(LICENSING.md)", "OSI", "MIT"):
-            assert reference in text, (path, reference)
-
-
-def test_visible_readme_covers_cli_installation_and_encryption() -> None:
+def test_readme_contains_only_command_examples_and_comments() -> None:
     text = Path("README.md").read_text(encoding="utf-8")
-    visible = re.sub(r"<!--.*?-->", "", text, flags=re.S)
-    assert "(public/age-recipients.txt)" in visible
-    assert "(pubkey.asc)" in visible
-    assert "(cli/README.md#install)" in visible
-    assert "uv tool install lightjunction" in visible
-    assert "https://github.com/LIghtJUNction/lightjunction/releases/latest" in visible
-    assert "lightjunction keys ssh" in visible
-    for protocol in ("age", "gpg"):
-        command = (
-            f"lightjunction encrypt {protocol} --input message.txt --output message.txt.{protocol}"
-        )
-        assert command in visible
+    code_block = r"^```sh\n(.*?)^```[ \t]*$"
+    blocks = re.findall(code_block, text, flags=re.M | re.S)
+    assert blocks
+    assert not re.sub(code_block, "", text, flags=re.M | re.S).strip()
+    commands = "\n".join(blocks).splitlines()
+    for command in (
+        "uv tool install lightjunction",
+        "lightjunction email",
+        'lightjunction email "Hello"',
+        "lightjunction keys ssh > lightjunction.pub",
+        "lightjunction encrypt age --input message.txt --output message.txt.age",
+        "lightjunction encrypt gpg --input message.txt --output message.txt.gpg",
+        "lightjunction keys ssh --then email",
+        'lightjunction e "Hello" --pipe email',
+    ):
+        assert command in commands

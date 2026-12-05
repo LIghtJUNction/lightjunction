@@ -30,6 +30,7 @@
 .extern CreateDirectoryW(path, security)
 .extern CreateFileW(path, access, sharing, security, creation, flags, template)
 .extern CreatePipe(reader, writer, security, size)
+.extern SetFilePointerEx(handle, displacement, new_position, method)
 .extern DeleteFileW(path)
 .extern RemoveDirectoryW(path)
 .extern CreateHardLinkW(output, input, security)
@@ -47,6 +48,9 @@
 .extern CreateProcessW(application, command, process_security, thread_security, inherit, flags, environment, directory, startup, process)
 .extern WaitForSingleObject(handle, timeout)
 .extern GetExitCodeProcess(handle, code)
+.extern CoInitializeEx(reserved, model)
+.extern CoUninitialize()
+.extern ShellExecuteW(window, operation, file, parameters, directory, show)
 
 .func wide_string(utf8)
     call count, MultiByteToWideChar, 65001, 8, utf8, -1, 0, 0
@@ -377,7 +381,7 @@ encode:
     call wide, wide_string, pattern
     brz wide, release_fail
     br directory, mkdir
-    call result, CreateFileW, wide, 1073741824, 1, 0, 1, 128, 0
+    call result, CreateFileW, wide, 3221225472, 1, 0, 1, 128, 0
     ne created, result, -1
     jmp check
 mkdir:
@@ -646,6 +650,28 @@ skip:
     ult more, offset, 24
     br more, next
     ret 0
+
+.func lj_open_mailto(uri)
+    call wide, wide_string, uri
+    brz wide, fail
+    call initialized, CoInitializeEx, 0, 2
+    mov32s initialized, initialized
+    call result, ShellExecuteW, 0, 0, wide, 0, 0, 1
+    call ignored, lj_release, wide
+    slt uninitialized, initialized, 0
+    br uninitialized, check
+    call ignored, CoUninitialize
+check:
+    sle failed, result, 32
+    ret failed
+fail:
+    ret 1
+
+.func lj_rewind(handle)
+    call ok, SetFilePointerEx, handle, 0, 0, 0
+    mov32 ok, ok
+    eq failed, ok, 0
+    ret failed
 
 .func lj_pipe(handles)
     add writer, handles, 8

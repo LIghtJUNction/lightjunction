@@ -123,9 +123,24 @@ missing:
     brz missing, fail
     call parent, lj_output_parent, output
     brz parent, fail
+    call stage, lj_new_stage_in, parent
+    os_free ignored, parent
+    ret stage
+fail:
+    ret 0
+
+.func lj_new_capture()
+    call parent, lj_temporary_base
+    brz parent, fail
+    call stage, lj_new_stage_in, parent
+    os_free ignored, parent
+    ret stage
+fail:
+    ret 0
+
+.func lj_new_stage_in(parent)
     addr leaf, temporary_leaf
     call path, join_path, parent, leaf
-    os_free ignored, parent
     brz path, fail
     os_alloc stage, 16
     brz stage, free_path
@@ -145,6 +160,14 @@ fail:
 .func lj_stage_handle(stage)
     load64 handle, stage, 8
     ret handle
+
+.func lj_capture_reader(stage)
+    load64 handle, stage, 8
+    call failed, lj_rewind, handle
+    br failed, fail
+    ret handle
+fail:
+    ret -1
 
 .func lj_publish_stage(stage, output)
     load64 handle, stage, 8

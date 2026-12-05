@@ -166,6 +166,7 @@ jobs:
       RELEASE_VERSION: ${{ needs.publish.outputs.version }}
       RELEASE_TAG: ${{ needs.publish.outputs.tag }}
       TARGET: ${{ matrix.target }}
+      LIGHTJUNCTION_GITHUB_TOKEN: ${{ github.token }}
     steps:
       - name: Install and run the pinned and latest Unix archives
         if: runner.os != 'Windows'
@@ -192,7 +193,8 @@ jobs:
               while [ "$SECONDS" -lt "$deadline" ]; do
                 remaining=$((deadline - SECONDS))
                 if [ "$remaining" -gt 15 ]; then remaining=15; fi
-                if latest=$(curl --fail --silent --show-error --location --connect-timeout 5 --max-time "$remaining" --proto '=https' --proto-redir '=https' https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest | python3 -c 'import json, sys; release = json.load(sys.stdin); print(release.get("tag_name", "") if release.get("draft") is False and release.get("prerelease") is False else "")'); then
+                if metadata=$(curl --fail --silent --show-error --location --connect-timeout 5 --max-time "$remaining" --proto '=https' --proto-redir '=https' --header "Authorization: Bearer $LIGHTJUNCTION_GITHUB_TOKEN" https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest) &&
+                  latest=$(python3 -c 'import json, sys; release = json.load(sys.stdin); print(release.get("tag_name", "") if release.get("draft") is False and release.get("prerelease") is False else "")' <<< "$metadata"); then
                   if [ "$latest" = "$RELEASE_TAG" ]; then break; fi
                 fi
                 remaining=$((deadline - SECONDS))
@@ -238,7 +240,7 @@ jobs:
                 $remaining = [Math]::Ceiling(($deadline - [DateTime]::UtcNow).TotalSeconds)
                 if ($remaining -le 0) { break }
                 try {
-                  $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest' -TimeoutSec ([Math]::Min(15, $remaining))
+                  $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest' -TimeoutSec ([Math]::Min(15, $remaining)) -Headers @{ Authorization = "Bearer $env:LIGHTJUNCTION_GITHUB_TOKEN" }
                   $visible = $release.tag_name -ceq $env:RELEASE_TAG -and $release.draft -eq $false -and $release.prerelease -eq $false
                   if ($visible) { break }
                 } catch { Write-Host 'Waiting for latest-release metadata.' }

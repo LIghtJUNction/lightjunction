@@ -6,6 +6,7 @@ Commands:
   keys [age|gpg|ssh]  Show or export bundled public keys
   encrypt age|gpg    Encrypt to the bundled public key
   e TEXT             Encrypt literal text with age and write armored ciphertext
+  email [TEXT]       Print the contact email or open a draft with TEXT as the body
 
 Options:
   --input FILE       Plaintext file, or - for stdin (encrypt only)
@@ -17,8 +18,14 @@ Options:
   -h, --help         Show this help (default)
   -V, --version      Show the version
 
+Chains:
+  --then             Run the next command with its own arguments
+  --pipe             Pass this command's output to encrypt, e, or email
+
 Examples:
   lightjunction keys age > recipient.txt
   lightjunction keys --json
   lightjunction e "Hello, LIghtJUNction."
+  lightjunction email "Hello, LIghtJUNction."
+  lightjunction e "Hello" --pipe email
   lightjunction encrypt age --input note.txt -o note.txt.age

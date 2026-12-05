@@ -1,0 +1,159 @@
+.const contact_address, "lightjunction.me@gmail.com\u0000"
+.const mailto_scheme, "mailto:\u0000"
+.const body_query, "?body=\u0000"
+.const encoded_line_break, "%0D%0A"
+.const uri_hex, "0123456789ABCDEF"
+.const err_mailto_memory, "Could not build the email link\u0000"
+.const err_mailto_open, "Could not open the default mail app. Configure a mailto handler and try again.\u0000"
+.const err_mailto_input, "Could not read the previous command's text output\u0000"
+
+.func email_contact(body, pipe_input, pipe_output)
+    ne piped, pipe_input, -1
+    br piped, from_chain
+    br body, compose
+    addr address, contact_address
+    call status, command_output, address, pipe_output
+    br status, done
+    addr eol, newline
+    call status, command_output, eol, pipe_output
+done:
+    ret status
+from_chain:
+    call text, read_mail_body, pipe_input
+    brz text, input_failed
+    call status, open_email, text
+    os_free ignored, text
+    ret status
+compose:
+    call status, open_email, body
+    ret status
+input_failed:
+    addr message, err_mailto_input
+    call ignored, diagnostic, message
+    ret 1
+
+.func open_email(body)
+    call uri, mailto_uri, body
+    brz uri, allocation_failed
+    call status, lj_open_mailto, uri
+    os_free ignored, uri
+    brz status, done
+    addr message, err_mailto_open
+    jmp error
+allocation_failed:
+    addr message, err_mailto_memory
+error:
+    call ignored, diagnostic, message
+    ret 1
+done:
+    ret 0
+
+.func read_mail_body(handle)
+    mov capacity, 4096
+    mov used, 0
+    os_alloc buffer, capacity
+    brz buffer, fail
+next:
+    sub remaining, capacity, used
+    sub remaining, remaining, 1
+    brz remaining, grow
+    add target, buffer, used
+    os_read count, handle, target, remaining
+    brz count, finish
+    slt failed, count, 0
+    br failed, read_error
+    add used, used, count
+    jmp next
+grow:
+    shl capacity, capacity, 1
+    os_alloc larger, capacity
+    brz larger, free
+    call ignored, copy_bytes, larger, buffer, used
+    os_free ignored, buffer
+    mov buffer, larger
+    jmp next
+read_error:
+    call reason, lj_stream_error
+    eq retry, reason, 2
+    br retry, next
+    jmp free
+finish:
+    store8 buffer, used, 0
+    call size, length, buffer
+    eq complete, size, used
+    br complete, done
+free:
+    os_free ignored, buffer
+fail:
+    ret 0
+done:
+    ret buffer
+
+.func mailto_uri(body)
+    addr scheme, mailto_scheme
+    addr address, contact_address
+    addr query, body_query
+    call scheme_size, length, scheme
+    call address_size, length, address
+    call query_size, length, query
+    call size, length, body
+    mul capacity, size, 6
+    add capacity, capacity, scheme_size
+    add capacity, capacity, address_size
+    add capacity, capacity, query_size
+    add capacity, capacity, 1
+    os_alloc uri, capacity
+    brz uri, done
+    call ignored, copy_bytes, uri, scheme, scheme_size
+    add cursor, uri, scheme_size
+    call ignored, copy_bytes, cursor, address, address_size
+    add cursor, cursor, address_size
+    call ignored, copy_bytes, cursor, query, query_size
+    add cursor, cursor, query_size
+    addr hex, uri_hex
+loop:
+    load8 byte, body, 0
+    brz byte, finish
+    add body, body, 1
+    eq cr, byte, 13
+    br cr, carriage_return
+    eq lf, byte, 10
+    br lf, line_break
+    # Leave only URI-unreserved characters literal.
+    sub index, byte, 65
+    ult plain, index, 26
+    br plain, copy
+    sub index, byte, 97
+    ult plain, index, 26
+    br plain, copy
+    sub index, byte, 48
+    ult plain, index, 10
+    br plain, copy
+    switch byte, escape, 45, copy, 46, copy, 95, copy, 126, copy
+copy:
+    store8 cursor, 0, byte
+    add cursor, cursor, 1
+    jmp loop
+escape:
+    lshr high, byte, 4
+    and low, byte, 15
+    load8 high, hex, high
+    load8 low, hex, low
+    store8 cursor, 0, 37
+    store8 cursor, 1, high
+    store8 cursor, 2, low
+    add cursor, cursor, 3
+    jmp loop
+carriage_return:
+    load8 next, body, 0
+    eq paired, next, 10
+    add body, body, paired
+line_break:
+    addr encoded, encoded_line_break
+    call ignored, copy_bytes, cursor, encoded, 6
+    add cursor, cursor, 6
+    jmp loop
+finish:
+    store8 cursor, 0, 0
+done:
+    ret uri

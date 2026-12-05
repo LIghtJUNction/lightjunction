@@ -1,0 +1,172 @@
+.const chain_then, "--then\u0000"
+.const chain_pipe, "--pipe\u0000"
+.const chain_escape, "--\u0000"
+.const err_chain_empty, "Each side of --then or --pipe needs a command\u0000"
+.const err_chain_input, "--pipe needs a command that accepts input without a text or file argument\u0000"
+.const err_chain_output, "--pipe needs output on standard output\u0000"
+.const err_chain_email, "Email needs text input. Use e or encrypt --armor before --pipe email.\u0000"
+.const err_chain_storage, "Could not capture output for the next command\u0000"
+.const err_chain_memory, "Could not allocate command arguments\u0000"
+
+# The plan stores one options record per command, followed by its next separator.
+# Separator codes are 0 for end, 1 for --then, and 2 for --pipe.
+.func lj_main(argc, argv)
+    call started, lj_clock
+    mul capacity, argc, 56
+    os_alloc plan, capacity
+    brz plan, memory_error
+    call error, plan_commands, argc, argv, plan
+    br error, usage
+    call status, run_commands, plan
+    os_free ignored, plan
+    ret status
+usage:
+    os_free ignored, plan
+    call status, invalid_usage, error, started
+    ret status
+memory_error:
+    addr error, err_chain_memory
+    call ignored, diagnostic, error
+    ret 1
+
+.func plan_commands(argc, argv, plan)
+    mov first, 0
+    mov index, 1
+    mov incoming, 0
+    mov previous, 0
+scan:
+    uge final, index, argc
+    br final, end
+    shl offset, index, 3
+    load64 token, argv, offset
+    addr delimiter, chain_then
+    call matched, same, token, delimiter
+    br matched, then
+    addr delimiter, chain_pipe
+    call matched, same, token, delimiter
+    br matched, pipe
+    # Protect one literal token, while allowing later separators.
+    addr delimiter, chain_escape
+    call escaped, same, token, delimiter
+    add index, index, escaped
+    uge beyond, index, argc
+    br beyond, end
+    add index, index, 1
+    jmp scan
+then:
+    mov separator, 1
+    jmp stage
+pipe:
+    mov separator, 2
+    jmp stage
+end:
+    mov separator, 0
+stage:
+    sub count, index, first
+    eq empty, count, 1
+    brz empty, parse_stage
+    or chained, separator, first
+    br chained, no_command
+parse_stage:
+    shl offset, first, 3
+    add args, argv, offset
+    call error, parse, count, args, plan, incoming
+    br error, done
+    eq outgoing, separator, 2
+    call error, validate_links, plan, previous, incoming, outgoing
+    br error, done
+    store64 plan, 48, separator
+    brz separator, done
+    mov first, index
+    add index, index, 1
+    mov previous, plan
+    add plan, plan, 56
+    mov incoming, outgoing
+    jmp scan
+no_command:
+    addr error, err_chain_empty
+done:
+    ret error
+
+.func validate_links(options, previous, incoming, outgoing)
+    load64 command, options, 0
+    load64 subject, options, 8
+    load64 flags, options, 40
+    and informational, flags, 6
+    brz incoming, check_output
+    br informational, invalid_input
+    eq encrypt, command, 2
+    br encrypt, check_file_input
+    ult invalid, command, 3
+    br invalid, invalid_input
+    br subject, invalid_input
+    ne not_email, command, 4
+    br not_email, check_output
+    load64 command_before, previous, 0
+    ne text, command_before, 2
+    br text, check_output
+    load64 flags_before, previous, 40
+    and text, flags_before, 38
+    brz text, binary_email
+    jmp check_output
+check_file_input:
+    load64 path, options, 16
+    call path, standard_path, path
+    br path, invalid_input
+check_output:
+    brz outgoing, done
+    br informational, done
+    eq email, command, 4
+    br email, check_mail_output
+    load64 path, options, 24
+    call path, standard_path, path
+    br path, invalid_output
+    jmp done
+check_mail_output:
+    or composed, subject, incoming
+    br composed, invalid_output
+done:
+    ret 0
+invalid_input:
+    addr error, err_chain_input
+    ret error
+invalid_output:
+    addr error, err_chain_output
+    ret error
+binary_email:
+    addr error, err_chain_email
+    ret error
+
+.func run_commands(plan)
+    mov input, -1
+    mov captured, 0
+next:
+    load64 separator, plan, 48
+    mov output, -1
+    mov capture, 0
+    ne unpiped, separator, 2
+    br unpiped, run
+    call capture, lj_new_capture
+    brz capture, storage_error
+    call output, lj_stage_handle, capture
+run:
+    call status, run_command, plan, input, output
+    call ignored, lj_drop_stage, captured
+    mov captured, capture
+    br status, cleanup
+    brz separator, cleanup
+    mov input, -1
+    brz captured, advance
+    call input, lj_capture_reader, captured
+    eq failed, input, -1
+    br failed, storage_error
+advance:
+    add plan, plan, 56
+    jmp next
+storage_error:
+    addr message, err_chain_storage
+    call ignored, diagnostic, message
+    mov status, 1
+cleanup:
+    call ignored, lj_drop_stage, captured
+    ret status

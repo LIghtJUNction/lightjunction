@@ -1,4 +1,5 @@
 .const dirent_name_offset, 19
+.const mailto_opener, "xdg-open\u0000"
 .const monotonic_clock, 1
 .const current_dir_fd, 156, 255, 255, 255
 # O_WRONLY | O_CREAT | O_EXCL (0xc1)

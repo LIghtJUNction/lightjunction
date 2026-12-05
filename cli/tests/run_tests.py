@@ -43,7 +43,14 @@ def check_windows_backend(binary, directory):
         )
         assert completed.returncode == 0, completed.stderr
         assert completed.stdout == b"fixture:" + literal.encode("utf-8")
-    print("PASS: Windows backend arguments, Unicode paths, literal text and staged output")
+    completed = subprocess.run(
+        [binary, "email", "--pipe", "e", "--pipe", "encrypt", "age"],
+        env=environment, capture_output=True, timeout=30,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == b"fixture:fixture:lightjunction.me@gmail.com\n"
+    assert not list(temporary.iterdir()), list(temporary.iterdir())
+    print("PASS: Windows backend arguments, Unicode paths, chained input and staged output")
 
 
 def main():

@@ -82,15 +82,23 @@ trap cleanup 0
 trap 'exit 1' HUP INT TERM
 temporary=$(mktemp -d "${TMPDIR:-/tmp}/lightjunction-install.XXXXXXXX") || fail 'cannot create a temporary directory'
 download() {
+    url=$1
+    destination=$2
+    shift 2
     # -q must be first: a caller's .curlrc cannot disable certificate verification.
     curl -q --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
         --tlsv1.2 --retry 2 --connect-timeout 15 --max-time 180 \
-        --header 'User-Agent: lightjunction-installer' --output "$2" "$1" || fail "download failed: $1"
+        --header 'User-Agent: lightjunction-installer' "$@" --output "$destination" "$url" || fail "download failed: $url"
 }
 
 repository=https://github.com/LIghtJUNction/lightjunction
 if [ -z "$version" ]; then
-    download 'https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest' "$temporary/latest.json"
+    latest='https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest'
+    if [ -n "${LIGHTJUNCTION_GITHUB_TOKEN:-}" ]; then
+        download "$latest" "$temporary/latest.json" --header "Authorization: Bearer $LIGHTJUNCTION_GITHUB_TOKEN"
+    else
+        download "$latest" "$temporary/latest.json"
+    fi
     # GitHub may return compact or pretty JSON. Emit only root-object fields;
     # quoted punctuation, escapes, and nested metadata must not become fields.
     awk '

@@ -23,12 +23,17 @@ function Get-ReleaseFile {
     param([Uri] $Uri, [string] $Destination)
     for ($Redirect = 0; $Redirect -le 5; $Redirect++) {
         if ($Uri.Scheme -cne 'https') { throw 'Refusing a non-HTTPS download or redirect.' }
+        $Headers = @{ 'User-Agent' = 'lightjunction-installer' }
+        if ($Uri.AbsoluteUri -ceq 'https://api.github.com/repos/LIghtJUNction/lightjunction/releases/latest' `
+            -and $env:LIGHTJUNCTION_GITHUB_TOKEN) {
+            $Headers.Authorization = "Bearer $env:LIGHTJUNCTION_GITHUB_TOKEN"
+        }
         $Response = $null
         try {
             # PS 5.1 returns a response alongside a non-terminating redirect error;
             # PS 7 throws. Handle both, and validate every redirect before following it.
             $Response = Invoke-WebRequest -Uri $Uri -UseBasicParsing -MaximumRedirection 0 -TimeoutSec 180 `
-                -Headers @{ 'User-Agent' = 'lightjunction-installer' } -ErrorAction SilentlyContinue
+                -Headers $Headers -ErrorAction SilentlyContinue
         } catch {
             $Response = $_.Exception.Response
             if ($null -eq $Response) { throw }

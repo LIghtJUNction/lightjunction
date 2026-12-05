@@ -87,6 +87,41 @@ fn key_options_work_before_and_after_the_command() {
 }
 
 #[test]
+fn email_without_text_prints_the_address() {
+    let output = run(&["email", "--no-timing"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(output.stdout, b"lightjunction.me@gmail.com\n");
+    assert!(output.stderr.is_empty());
+    for arguments in [["email", "one", "two"], ["email", "one", "--json"]] {
+        let output = run(&arguments);
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
+fn then_runs_commands_in_order_and_invalid_chains_run_nothing() {
+    let keys = run(&["keys", "ssh"]).stdout;
+    let output = run(&["--no-timing", "keys", "ssh", "--then", "email", "--no-timing"]);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    assert_eq!(output.stdout, [keys, b"lightjunction.me@gmail.com\n".to_vec()].concat());
+    assert!(output.stderr.is_empty());
+    for arguments in [
+        vec!["--then", "email"],
+        vec!["email", "--then"],
+        vec!["email", "--then", "e"],
+        vec!["email", "--pipe", "keys", "age"],
+        vec!["email", "--pipe", "email", "own input"],
+        vec!["e", "text", "-o", "would-be-output.age", "--pipe", "email"],
+        vec!["encrypt", "age", "--pipe", "email"],
+    ] {
+        let output = run(&arguments);
+        assert_eq!(output.status.code(), Some(2), "{arguments:?}: {}", text(&output.stderr));
+        assert!(output.stdout.is_empty(), "{arguments:?}");
+    }
+}
+
+#[test]
 fn chinese_help_is_available() {
     let help = run(&["--lang=zh", "--help"]);
     successful(&help);

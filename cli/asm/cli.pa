@@ -9,6 +9,7 @@
 .const cmd_keys, "keys\u0000"
 .const cmd_encrypt, "encrypt\u0000"
 .const cmd_encrypt_text, "e\u0000"
+.const cmd_email, "email\u0000"
 .const cmd_error, "error\u0000"
 .const name_age, "age\u0000"
 .const name_gpg, "gpg\u0000"
@@ -22,7 +23,7 @@
 .const err_value, "An option requires a value\u0000"
 .const err_flag_value, "This option does not take a value\u0000"
 .const err_language, "Choose an interface language: en or zh\u0000"
-.const err_command, "Choose a command: keys, encrypt, or e\u0000"
+.const err_command, "Choose a command: keys, encrypt, e, or email\u0000"
 .const err_key, "Choose a public-key format: age, gpg, or ssh\u0000"
 .const err_format, "Choose an encryption format: lightjunction encrypt age|gpg\u0000"
 .const err_text, "Supply one text argument: lightjunction e TEXT\u0000"
@@ -154,7 +155,7 @@ ssh:
     ret 3
 
 # Options record: command, format or text, input, output, language, flags.
-.func parse(argc, argv, options)
+.func parse(argc, argv, options, pipe_input)
     mov index, 1
     mov flags, 0
     mov command, 0
@@ -275,6 +276,8 @@ positional:
     brz command, first_positional
     br subject, invalid
     eq literal, command, 3
+    eq email, command, 4
+    or literal, literal, email
     br literal, take_text
     call subject, format, token
     jmp next
@@ -290,7 +293,13 @@ first_positional:
     br match, encrypt
     addr text, cmd_encrypt_text
     call match, same, token, text
+    br match, encrypt_text
+    addr text, cmd_email
+    call match, same, token, text
     brz match, invalid_command
+    mov command, 4
+    jmp next
+encrypt_text:
     mov command, 3
     jmp next
 encrypt:
@@ -313,6 +322,10 @@ validate:
     br bad_key, invalid_key
     and encryption_options, flags, 224
     br encryption_options, invalid_options
+    eq email, command, 4
+    brz email, validate_keys_json
+    br json, invalid_json
+validate_keys_json:
     br command, store
     br json, invalid_json
     jmp store
@@ -323,7 +336,8 @@ validate_encrypt:
     br json, invalid_encrypt_json
     jmp store
 validate_text:
-    brz subject, missing_text
+    or text_input, subject, pipe_input
+    brz text_input, missing_text
     br input_path, invalid_text_input
     br json, invalid_encrypt_json
 store:
@@ -377,7 +391,7 @@ invalid_json:
     addr message, err_keys_json
     ret message
 
-.func render_keys(subject, chinese, json)
+.func render_keys(subject, chinese, json, pipe_output)
     br json, render_json
     switch subject, summary, 1, raw_age, 2, raw_gpg, 3, raw_ssh
 raw_age:
@@ -413,68 +427,74 @@ ssh:
 select_locale:
     select body, chinese, zh, en
 write:
-    call result, print, 1, body
+    call result, command_output, body, pipe_output
     ret result
 
-.func lj_main(argc, argv)
+.func run_command(options, pipe_input, pipe_output)
     call started, lj_clock
-    os_alloc options, 48
-    brz options, memory_error
-    call error, parse, argc, argv, options
-    br error, usage
     load64 command, options, 0
     load64 subject, options, 8
     load64 input, options, 16
     load64 output, options, 24
     load64 chinese, options, 32
     load64 flags, options, 40
-    os_free ignored, options
     and help, flags, 2
     br help, show_help
     and version, flags, 4
     br version, show_version
-    switch command, show_help, 1, keys, 2, encrypt, 3, encrypt_text
+    switch command, show_help, 1, keys, 2, encrypt, 3, encrypt_text, 4, email
 show_help:
     addr name, flag_help
     addr text, version_text
-    call status, print, 1, text
+    call status, command_output, text, pipe_output
     br status, done
     addr en, help_en
     addr zh, help_zh
     select text, chinese, zh, en
-    call status, print, 1, text
+    call status, command_output, text, pipe_output
     jmp done
 show_version:
     addr name, flag_version
     addr text, version_text
-    call status, print, 1, text
+    call status, command_output, text, pipe_output
     jmp done
 keys:
     addr name, cmd_keys
     and json, flags, 16
-    call status, render_keys, subject, chinese, json
+    call status, render_keys, subject, chinese, json, pipe_output
     jmp done
 encrypt:
     addr name, cmd_encrypt
     and armor, flags, 32
-    call status, encrypt_file, subject, input, output, armor, 0
+    call status, encrypt_file, subject, input, output, armor, 0, pipe_input, pipe_output
     jmp done
 encrypt_text:
     addr name, cmd_encrypt_text
-    call status, encrypt_file, 1, 0, output, 1, subject
+    call status, encrypt_file, 1, 0, output, 1, subject, pipe_input, pipe_output
+    jmp done
+email:
+    addr name, cmd_email
+    call status, email_contact, subject, pipe_input, pipe_output
 done:
     and quiet, flags, 8
     br quiet, exit
     call ignored, lj_timing, name, status, started
 exit:
     ret status
-usage:
-    os_free ignored, options
+.func invalid_usage(error, started)
     call ignored, diagnostic, error
     addr text, try_help
     call ignored, print, 2, text
     addr name, cmd_error
     call ignored, lj_timing, name, 2, started
     ret 2
-memory_error:
-    ret 1
+
+.func command_output(text, pipe_output)
+    eq standard, pipe_output, -1
+    br standard, stdout
+    call size, length, text
+    call result, write_all, pipe_output, text, size
+    ret result
+stdout:
+    call result, print, 1, text
+    ret result

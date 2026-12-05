@@ -131,7 +131,34 @@ With no arguments, the command prints help and exits. Public-key export and encr
 
 The 3D avatar and its `play`, `avatar`, and `orbit` commands have been removed, along with `--frames` and `--plain`. Older invocations return a usage error with exit status 2.
 
+## Contact by email
+
+```sh
+lightjunction email
+lightjunction email "Hello, LIghtJUNction."
+```
+
+With no text, `email` prints `lightjunction.me@gmail.com`. With text, it opens
+the default mail app and fills in the recipient and message body for you to review
+and send. It requires a configured `mailto:` handler. Linux also requires
+`xdg-open` from `xdg-utils`. Put `--` before text that starts with a dash.
+
+## Chain commands
+
+```sh
+lightjunction keys ssh --then email
+lightjunction e "Hello" --pipe email
+lightjunction keys age --pipe e --pipe email
+```
+
+`--then` runs commands in order with their own arguments. `--pipe` passes the
+previous command's output to `encrypt`, `e`, or `email`. Leave out the receiving
+command's text or input file. Use `e` or `encrypt --armor` when piping ciphertext
+to email. A failed step stops the chain. Place `--` immediately before a literal
+`--then` or `--pipe` argument.
+
 ## Public keys
+
 
 Choose a format to print its raw public key to standard output. Timings remain on standard error, so exported files contain only the key material.
 

@@ -267,6 +267,66 @@ mod unix {
     }
 
     #[test]
+    fn email_opens_one_mailto_argument_with_an_encoded_body() {
+        let harness = Harness::new();
+        let opener = harness.tools.join(if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        });
+        fs::write(
+            &opener,
+            "#!/bin/sh\n[ \"$#\" = 1 ] || exit 2\nprintf '%s' \"$1\" > \"$MAILTO_URI\"\n",
+        )
+        .unwrap();
+        fs::set_permissions(&opener, fs::Permissions::from_mode(0o700)).unwrap();
+        let uri = harness.root.join("mailto");
+        let output = harness
+            .command()
+            .args(["--no-timing", "email", "--", "-é %\n\r\n&bcc=x?+#"])
+            .env("MAILTO_URI", &uri)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        assert!(output.stdout.is_empty());
+        assert!(output.stderr.is_empty());
+        assert_eq!(
+            fs::read_to_string(&uri).unwrap(),
+            "mailto:lightjunction.me@gmail.com?body=-%C3%A9%20%25%0D%0A%0D%0A%26bcc%3Dx%3F%2B%23"
+        );
+        fs::write(
+            harness.tools.join("age"),
+            "#!/bin/sh\n/bin/cat > \"$TEST_INPUT\"\nprintf 'armored ciphertext\n'\nexit \"${AGE_STATUS:-0}\"\n",
+        )
+        .unwrap();
+        let output = harness
+            .command()
+            .args(["--no-timing", "e", "--", "--pipe", "--pipe", "email", "--no-timing"])
+            .env("MAILTO_URI", &uri)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        assert!(output.stdout.is_empty());
+        assert_eq!(fs::read(harness.root.join("received")).unwrap(), b"--pipe");
+        assert_eq!(
+            fs::read_to_string(&uri).unwrap(),
+            "mailto:lightjunction.me@gmail.com?body=armored%20ciphertext%0D%0A"
+        );
+        fs::remove_file(&uri).unwrap();
+        let output = harness
+            .command()
+            .args(["e", "text", "--pipe", "email", "--then", "keys", "ssh"])
+            .env("MAILTO_URI", &uri)
+            .env("AGE_STATUS", "23")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(output.stdout.is_empty());
+        assert!(!uri.exists());
+        assert_eq!(fs::read_dir(&harness.temporary).unwrap().count(), 0);
+    }
+
+    #[test]
     fn stdin_streams_to_backends_and_binary_stdout_contains_only_ciphertext() {
         for protocol in ["age", "gpg"] {
             for explicit_dash in [false, true] {

@@ -23,6 +23,8 @@
 .extern lj_dir_open(path)
 .extern lj_dir_next(iterator)
 .extern lj_dir_close(iterator)
+.extern lj_open_mailto(uri)
+.extern lj_rewind(handle)
 .extern lj_pipe(handles)
 .extern lj_spawn(path, arguments, count, streams)
 .extern lj_wait(process)

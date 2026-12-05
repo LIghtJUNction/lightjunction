@@ -120,16 +120,20 @@ free_handles:
 fail:
     ret 1
 
-.func encrypt_file(subject, input, output, armor, literal)
+.func encrypt_file(subject, input, output, armor, literal, pipe_input, pipe_output)
     call input, standard_path, input
     call output, standard_path, output
     br input, check_output
     br literal, check_output
+    ne piped, pipe_input, -1
+    br piped, check_output
     call terminal, lj_is_terminal, 0
     br terminal, terminal_input
 check_output:
     br output, setup
     br armor, setup
+    ne piped, pipe_output, -1
+    br piped, setup
     call terminal, lj_is_terminal, 1
     br terminal, terminal_output
 setup:
@@ -137,7 +141,7 @@ setup:
     mov home, 0
     mov tool, 0
     mov args, 0
-    mov input_handle, -1
+    mov input_handle, pipe_input
     eq age, subject, 1
     brz age, gpg_messages
     addr command, name_age
@@ -154,7 +158,7 @@ open_input:
     eq invalid, input_handle, -1
     br invalid, bad_input
 stage_output:
-    mov output_handle, -1
+    mov output_handle, pipe_output
     brz output, locate_tool
     call stage, lj_new_stage, output
     brz stage, bad_stage
@@ -248,8 +252,9 @@ cleanup:
     call ignored, lj_drop_stage, stage
     os_free ignored, args
     os_free ignored, tool
-    eq inherited, input_handle, -1
-    br inherited, done
+    brz input, done
+    eq invalid, input_handle, -1
+    br invalid, done
     os_close ignored, input_handle
 done:
     ret status

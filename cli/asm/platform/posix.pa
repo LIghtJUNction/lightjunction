@@ -11,6 +11,7 @@
 .extern execv(path, argv)
 .extern fork()
 .extern lstat(path, record)
+.extern lseek(handle, offset, whence)
 .extern waitpid(pid, status, flags)
 .extern fsync(fd)
 .extern isatty(fd)
@@ -234,6 +235,34 @@ dir:
     call status, rmdir, path
     mov32 status, status
     ret status
+
+.func lj_open_mailto(uri)
+    addr name, mailto_opener
+    call tool, lj_find_tool, name
+    brz tool, fail
+    os_alloc args, 32
+    brz args, free_tool
+    store64 args, 0, uri
+    add streams, args, 8
+    store64 streams, 0, -1
+    store64 streams, 8, -1
+    store64 streams, 16, -1
+    call process, lj_spawn, tool, args, 1, streams
+    os_free ignored, args
+    os_free ignored, tool
+    eq invalid, process, -1
+    br invalid, fail
+    call status, lj_wait, process
+    ret status
+free_tool:
+    os_free ignored, tool
+fail:
+    ret 1
+
+.func lj_rewind(handle)
+    call offset, lseek, handle, 0, 0
+    ne failed, offset, 0
+    ret failed
 
 .func lj_pipe(handles)
     call status, pipe, handles

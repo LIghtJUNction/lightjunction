@@ -6,6 +6,7 @@ Usage: lightjunction [OPTIONS] [COMMAND] [ARGUMENT]
   keys [age|gpg|ssh]  查看或导出内置公钥
   encrypt age|gpg    使用内置公钥加密
   e TEXT             使用 age 加密文本并输出文本格式的密文
+  email [TEXT]       输出联系邮箱，或打开邮件应用并填入正文
 
 选项：
   --input FILE       明文文件，- 表示标准输入（仅加密）
@@ -17,8 +18,14 @@ Usage: lightjunction [OPTIONS] [COMMAND] [ARGUMENT]
   -h, --help         显示帮助（默认）
   -V, --version      显示版本
 
+链式调用：
+  --then             依次执行命令，各自使用自己的参数
+  --pipe             将当前命令的输出传给 encrypt、e 或 email
+
 示例：
   lightjunction keys age > recipient.txt
   lightjunction keys --json
   lightjunction e "Hello, LIghtJUNction."
+  lightjunction email "Hello, LIghtJUNction."
+  lightjunction e "Hello" --pipe email
   lightjunction encrypt age --input note.txt -o note.txt.age
