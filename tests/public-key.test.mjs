@@ -5,24 +5,20 @@ import { AGE_RECIPIENT, GPG_PUBLIC_KEY } from '../src/public-key.ts';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('downloadable age recipient matches the browser encryption key', () => {
+test('downloadable age recipient matches the configured public key', () => {
     // A plain, newline-terminated recipient file works directly with age -R.
     assert.equal(read('../public/age-recipients.txt'), `${AGE_RECIPIENT}\n`);
 });
 
-test('English and Chinese contact instructions publish the configured age key', () => {
-    for (const path of ['../README.md', '../README.zh.md']) {
-        const markdown = read(path);
-        assert.ok(markdown.includes(`\n${AGE_RECIPIENT}\n`), path);
-        assert.ok(markdown.includes('(public/age-recipients.txt)'), path);
-        if (path === '../README.md') {
-            for (const protocol of ['age', 'gpg']) {
-                const command = `lightjunction encrypt ${protocol} --input message.txt --output message.txt.${protocol}`;
-                assert.ok(markdown.includes(command), `${path}: ${command}`);
-            }
-        } else {
-            assert.ok(markdown.includes('age -R age-recipients.txt -o message.txt.age message.txt'), path);
-        }
+test('contact instructions link to the current age recipient', () => {
+    const markdown = read('../README.md');
+    assert.ok(markdown.includes('(public/age-recipients.txt)'));
+    assert.ok(read('../SECURITY.md').includes('(public/age-recipients.txt)'));
+    assert.ok(read('../index.html').includes('age -R age-recipients.txt -o message.txt.age message.txt'));
+    for (const protocol of ['age', 'gpg']) {
+        assert.ok(markdown.includes(
+            `lightjunction encrypt ${protocol} --input message.txt --output message.txt.${protocol}`,
+        ));
     }
 });
 

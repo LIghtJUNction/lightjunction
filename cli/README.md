@@ -132,7 +132,7 @@ Encryption delegates to `age` or `gpg` found on `PATH`. Install the tools for yo
 
 | Format | Required tools |
 | --- | --- |
-| age | [age 1.1+](https://github.com/FiloSottile/age#installation) and [age-plugin-yubikey](https://github.com/str4d/age-plugin-yubikey#installation), because the bundled recipient starts with `age1yubikey1`. |
+| age | [age 1.4+](https://github.com/FiloSottile/age#installation) for the bundled ML-KEM-768 + P-256 recipient. |
 | OpenPGP | [GnuPG 2.2+](https://www.gnupg.org/documentation/), providing `gpg` with `--recipient-file` support. |
 
 You can encrypt to the age public recipient without a YubiKey. Decryption requires the recipient's corresponding private key and hardware. The CLI provides encryption and public-key export; it does not decrypt or sign messages.

@@ -10,13 +10,7 @@ These public keys were checked on **2026-11-11** and are embedded in the CLI. Up
 
 ## age
 
-The recipient is a YubiKey plugin recipient:
-
-```text
-age1yubikey1qgaqxkh32x84vm957584pc0980z3x2agpljavmsh3jwz5q02tlth5suju8n
-```
-
-Its Bech32 checksum and compressed P-256 public point were validated. Encryption requires an age client and [`age-plugin-yubikey`](https://github.com/str4d/age-plugin-yubikey) on `PATH`. Encrypting to this public recipient does not require the owner's YubiKey; decryption requires the corresponding identity and hardware.
+The [bundled recipient](age-recipients.txt) uses ML-KEM-768 + P-256 (`age1tagpq1…`). Encrypt with age 1.4 or newer. Decryption requires [`age-plugin-yubikey` 0.6 or newer](https://github.com/str4d/age-plugin-yubikey) and the corresponding YubiKey.
 
 ## OpenPGP / GPG
 

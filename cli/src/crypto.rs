@@ -54,7 +54,7 @@ pub fn encrypt(options: &Options<'_>) -> Result<(), Error> {
     let status = command.status().map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             Error::Runtime(match protocol {
-                "age" => "age was not found. Install age 1.1+ and age-plugin-yubikey, and put both executables on PATH.".into(),
+                "age" => "age was not found. Install age 1.4+ and put it on PATH.".into(),
                 _ => "gpg was not found. Install GnuPG 2.2+ and put gpg on PATH.".into(),
             })
         } else {
@@ -63,7 +63,7 @@ pub fn encrypt(options: &Options<'_>) -> Result<(), Error> {
     })?;
     if !status.success() {
         let requirement = match protocol {
-            "age" => "Requires age 1.1+ and age-plugin-yubikey on PATH.",
+            "age" => "Requires age 1.4+ on PATH.",
             _ => "Requires GnuPG 2.2+ with --recipient-file support.",
         };
         return Err(Error::Runtime(format!(

@@ -98,11 +98,9 @@ Organizations I participate in:
 
 [age recipient](public/age-recipients.txt) · [OpenPGP public key](pubkey.asc) · [SSH public keys](https://github.com/LIghtJUNction.keys)
 
-```text
-age1yubikey1qgaqxkh32x84vm957584pc0980z3x2agpljavmsh3jwz5q02tlth5suju8n
-```
+The age recipient uses ML-KEM-768 + P-256.
 
-Encrypt a message with the CLI's bundled public keys. For age, install [age](https://github.com/FiloSottile/age) and [age-plugin-yubikey](https://github.com/str4d/age-plugin-yubikey); for OpenPGP, install [GnuPG](https://www.gnupg.org/documentation/).
+Encrypt a message with the CLI's bundled public keys. For age, install [age 1.4+](https://github.com/FiloSottile/age); for OpenPGP, install [GnuPG](https://www.gnupg.org/documentation/).
 
 ```sh
 lightjunction encrypt age --input message.txt --output message.txt.age

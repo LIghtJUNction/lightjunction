@@ -53,7 +53,13 @@ function binaryFile(armored) {
 }
 
 test('age public key recipient and gpg keys are configured properly', () => {
-    assert.equal(AGE_RECIPIENT, 'age1yubikey1qgaqxkh32x84vm957584pc0980z3x2agpljavmsh3jwz5q02tlth5suju8n');
+    const { prefix, words } = bech32.decode(AGE_RECIPIENT, false);
+    assert.equal(prefix, 'age1tagpq');
+    assert.equal(bech32.fromWords(words).length, 1249);
+    const ciphertext = spawnSync('age', ['-a', '-r', AGE_RECIPIENT], { input: 'contact key test' });
+    assert.ifError(ciphertext.error);
+    assert.equal(ciphertext.status, 0, ciphertext.stderr.toString());
+    assert.match(binaryFile(ciphertext.stdout.toString()).bytes.toString(), /\n-> mlkem768p256tagv2 /);
     assert.equal(GPG_FINGERPRINT, 'EB21B83AB1E982DF66F08387A67178405F7736FD');
     assert.ok(GPG_PUBLIC_KEY.includes('BEGIN PGP PUBLIC KEY BLOCK'));
 });
@@ -118,17 +124,18 @@ test('reference age CLI rejects modified headers, nonces, chunks, and truncation
 
 test('reference age CLI cannot decrypt a different PIV recipient', async (t) => {
     const identity = softwareIdentity(t);
-    const result = identity.decrypt(await encryptAge(AGE_RECIPIENT, 'wrong identity'));
+    const result = identity.decrypt(await encryptAge(softwareIdentity(t).recipient, 'wrong identity'));
     assert.equal(result.status, 1, result.stderr.toString());
     assert.match(result.stderr.toString(), /no identity matched/);
 });
 
-test('encryptAge rejects invalid encodings, checksums, prefixes, and curve points', async () => {
+test('encryptAge rejects invalid encodings, checksums, prefixes, and curve points', async (t) => {
+    const { recipient } = softwareIdentity(t);
     await assert.rejects(() => encryptAge('invalid-recipient', 'test'));
-    const last = AGE_RECIPIENT.at(-1);
-    await assert.rejects(() => encryptAge(AGE_RECIPIENT.slice(0, -1) +
+    const last = recipient.at(-1);
+    await assert.rejects(() => encryptAge(recipient.slice(0, -1) +
         (last === 'q' ? 'p' : 'q'), 'test'), /checksum/i);
-    const decoded = bech32.decode(AGE_RECIPIENT);
+    const decoded = bech32.decode(recipient);
     await assert.rejects(() => encryptAge(bech32.encode('other', decoded.words), 'test'),
         /Expected an age YubiKey/);
     const invalidPoint = Buffer.alloc(33, 0xff);

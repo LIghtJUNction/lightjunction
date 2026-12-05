@@ -88,10 +88,7 @@ fn key_summary_and_json_are_available_without_encryption_tools() {
             assert!(body.contains(name), "missing {name}: {body}");
         }
         for (selector, marker) in [
-            (
-                "age",
-                "age1yubikey1qgaqxkh32x84vm957584pc0980z3x2agpljavmsh3jwz5q02tlth5suju8n",
-            ),
+            ("age", std::str::from_utf8(AGE).unwrap().trim()),
             ("gpg", "-----BEGIN PGP PUBLIC KEY BLOCK-----"),
             ("ssh", "sk-ssh-ed25519@openssh.com"),
         ] {

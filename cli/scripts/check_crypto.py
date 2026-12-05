@@ -3,7 +3,7 @@
 
 Run after `cargo build --locked`; the default binary is target/debug/lightjunction.
 Use --binary target/release/lightjunction to check a release build instead.
-age 1.1+, age-plugin-yubikey, and GnuPG 2.2+ must all be on PATH.
+age 1.4+ and GnuPG 2.2+ must be on PATH.
 This checks encryption, formats, recipients, and file handling; it is not a decrypt roundtrip.
 """
 
@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import hmac
 import os
 import random
 import re
@@ -20,7 +21,10 @@ import sys
 import tempfile
 from pathlib import Path
 
-AGE_TAG = b"StZkSQ"
+# SHA-256 of the decoded public recipient in cli/keys/age-recipients.txt.
+AGE_RECIPIENT_HASH = bytes.fromhex(
+    "5a6c7dc554d39e5229424b15b2fd7e3430785812427be1af6454008c79ea8ec4"
+)
 GPG_RECIPIENT = b"E78F1DC59509F8E9"
 TIMING = re.compile(rb"(?m)^\[time\] command=encrypt status=ok elapsed=[0-9.]+(?:us|ms|s)$")
 
@@ -62,9 +66,16 @@ def check_age(ciphertext: bytes, armored: bool) -> None:
     require(
         len(recipients) == 1
         and len(recipients[0]) == 4
-        and recipients[0][:3] == [b"->", b"piv-p256", AGE_TAG],
+        and recipients[0][:2] == [b"->", b"mlkem768p256tagv2"],
         "age ciphertext does not target exactly the bundled YubiKey recipient",
     )
+    _, _, tag, encapsulated = recipients[0]
+    encoded = base64.b64decode(encapsulated + b"=" * (-len(encapsulated) % 4), validate=True)
+    require(len(encoded) == 1153, "Invalid ML-KEM-768 + P-256 encapsulation length")
+    tag_bytes = hmac.digest(
+        b"age-encryption.org/mlkem768p256tagv2", encoded + AGE_RECIPIENT_HASH, "sha256"
+    )[:4]
+    require(tag == base64.b64encode(tag_bytes).rstrip(b"="), "age recipient tag does not match the bundled key")
     header_end = ciphertext.find(b"\n", boundary + 1)
     require(
         header_end >= 0 and len(ciphertext) > header_end + 32,
@@ -315,7 +326,7 @@ def main() -> int:
     if not binary.is_file():
         parser.error(f"CLI binary not found: {binary}; run cargo build --locked first")
     tools: dict[str, str] = {}
-    for name in ("age", "age-plugin-yubikey", "gpg"):
+    for name in ("age", "gpg"):
         executable_path = shutil.which(name)
         if executable_path is None:
             parser.error(f"Required real backend is missing from PATH: {name}")
