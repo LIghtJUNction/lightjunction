@@ -49,7 +49,7 @@ artifacts, and registry publication remain in the release workflow.
 | `pubkey.asc`, `public/age-recipients.txt` | Public contact downloads |
 | `src/age-crypto.ts`, `src/public-key.ts` | Retained, independently tested crypto helper and public constants |
 | `cli/` | Rust command-line tool, installers, and release tooling |
-| `scripts/`, `lib/`, root shell scripts | Local checks and machine setup helpers |
+| `scripts/` | Local checks and maintenance helpers |
 | `tests/` | Current profile, crypto, repository, and shell regression checks |
 | `.agents/skills/`, `AGENTS.md` | Repository workflows and operating instructions |
 | `workspace/` | Ignored local working material |

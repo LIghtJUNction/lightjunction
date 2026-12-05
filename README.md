@@ -52,25 +52,6 @@ Command timings go to standard error by default, so redirected public-key files 
 
 Use a [manual download](cli/README.md#manual-download) if unsigned scripts are blocked. See the [CLI guide](cli/README.md) for commands, encryption dependencies, and building from source with ASMR and ASMX.
 
-## Shell library
-
-Reusable scripts live in `lib/`, with [`preload.sh`](lib/preload.sh) as the cloud loader. In Bash or zsh, load logging directly and
-use short cloud imports:
-
-```bash
-export LIGHTJUNCTION_SHELL_BASE_URL=https://raw.githubusercontent.com/LIghtJUNction/lightjunction/main
-. <(curl -fsSL "$LIGHTJUNCTION_SHELL_BASE_URL/lib/log.sh")
-ok "Ready"
-import str
-funcs          # Loaded functions grouped by library
-funcs log      # Only logging functions
-```
-
-See the [shell guide](SHELL.md) for the preloader, local Bash imports, supported
-shells, error handling, and pinned revisions. The preloader also provides
-`bootstrap` to open a [categorized software menu](docs/bootstrap.md) on Linux,
-Termux, or macOS; use `bootstrap --dry-run` to preview without installing.
-
 ## Project Z
 
 A collection of small, composable Rust libraries for protocols, terminals, systems, and AI tooling. Each component has an explicit scope, with attention to runtime cost, memory use, and dependency size.

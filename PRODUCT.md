@@ -18,10 +18,9 @@ Challenge II artifact and original public section remain available at
 
 ## Local tools
 
-The `cli/` crate provides public-key export and local age/OpenPGP encryption
+The `cli/` project provides public-key export and local age/OpenPGP encryption
 commands. Its own README documents supported commands, installation, and timing
-output. Root shell scripts and `lib/` provide separate machine setup helpers;
-they are not website runtime code.
+output.
 
 ## Boundaries
 

@@ -20,23 +20,3 @@ Please include as much detail as possible. I aim to respond within 48 hours.
 Do not send private keys, seed phrases, passwords, access tokens, or other
 credentials. If a report requires sensitive proof, describe the minimum context
 needed first and we can agree on a safer handoff.
-
-## `curl | bash` Install Scripts
-
-Piping a script to Bash executes it immediately; it does not pause for review.
-For a reviewable install, download the entrypoint, inspect it, and then run the
-saved file:
-
-```bash
-curl -fsSLo bootstrap.sh https://raw.githubusercontent.com/LIghtJUNction/lightjunction/main/bootstrap-linux.sh
-less bootstrap.sh
-bash bootstrap.sh
-```
-
-Bootstrap entrypoints load helper libraries from the selected repository base
-and revision. They do not require a helper checksum; select a trusted source
-and pin a revision when reproducibility is needed.
-Non-interactive Linux runs install no optional features unless
-`BOOTSTRAP_FEATURES` explicitly names them. Arch-family runs also refuse to add
-third-party package repositories automatically; configure a supported official
-repository yourself before requesting packages that require it.
