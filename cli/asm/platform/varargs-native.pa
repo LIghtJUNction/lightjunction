@@ -1,0 +1,10 @@
+.extern fcntl(fd, command, value)
+.extern openat(directory, path, flags, mode)
+
+.func lj_posix_fcntl(fd, command, value)
+    call result, fcntl, fd, command, value
+    ret result
+
+.func lj_posix_openat(directory, path, flags, mode)
+    call result, openat, directory, path, flags, mode
+    ret result

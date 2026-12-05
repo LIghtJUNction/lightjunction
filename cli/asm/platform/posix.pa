@@ -12,13 +12,11 @@
 .extern fork()
 .extern lstat(path, record)
 .extern waitpid(pid, status, flags)
-.extern fcntl(fd, command, value)
 .extern fsync(fd)
 .extern isatty(fd)
 .extern link(source, target)
 .extern mkdtemp(pattern)
 .extern mkstemp(pattern)
-.extern openat(directory, path, flags, mode)
 .extern readlink(path, buffer, capacity)
 .extern realpath(path, buffer)
 .extern rmdir(path)
@@ -192,7 +190,7 @@ default:
     mov32s handle, handle
     slt bad, handle, 0
     br bad, fail
-    call status, fcntl, handle, 2, 1
+    call status, lj_posix_fcntl, handle, 2, 1
     mov32 status, status
     br status, close
     ret handle
@@ -211,7 +209,7 @@ dir:
     load32 flags, data, 0
     addr data, current_dir_fd
     load32s directory, data, 0
-    call fd, openat, directory, path, flags, 384
+    call fd, lj_posix_openat, directory, path, flags, 384
     mov32s fd, fd
     ret fd
 
@@ -270,7 +268,7 @@ duplicate_handles:
     load64 source, streams, offset
     eq inherit, source, -1
     br inherit, after_duplicate
-    call copy, fcntl, source, 0, 3
+    call copy, lj_posix_fcntl, source, 0, 3
     mov32s copy, copy
     slt failed, copy, 0
     br failed, child_fail

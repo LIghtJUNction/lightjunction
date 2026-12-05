@@ -100,6 +100,10 @@ def program(target):
             data += constants
         else:
             sources.append(platform / "dirent-native.pa")
+        if target == "aarch64-apple-darwin":
+            data += (platform / "varargs-darwin-arm64.pa").read_text(encoding="utf-8")
+        else:
+            sources.append(platform / "varargs-native.pa")
     headings, functions = zip(*(path.read_text(encoding="utf-8").split(".func ", 1)
                                 for path in sources), strict=True)
     arg_bytes = (7 + 2 * len(recipients)) * 8
@@ -136,10 +140,14 @@ def main():
             run(sys.executable, "-X", "utf8", asmx, ROOT / "asm" / "platform" / "windows.pa",
                 "--clang", clang, "--target", target, "--emit", "obj", "-o", adapter)
             platform_objects.append(adapter)
-        if target == "x86_64-apple-darwin":
-            adapter = build / "darwin-dirent.o"
+        darwin_adapter = {
+            "x86_64-apple-darwin": "dirent-darwin-x86_64",
+            "aarch64-apple-darwin": "varargs-darwin-arm64",
+        }.get(target)
+        if darwin_adapter:
+            adapter = build / f"{darwin_adapter}.o"
             run(clang, f"--target={target}", *sdk, "-c",
-                ROOT / "asm" / "platform" / "dirent-darwin-x86_64.s", "-o", adapter)
+                ROOT / "asm" / "platform" / f"{darwin_adapter}.s", "-o", adapter)
             platform_objects.append(adapter)
         link = []
         startup = []

@@ -1,0 +1,4 @@
+.extern lj_posix_fcntl(fd, command, value)
+.extern lj_posix_openat(directory, path, flags, mode)
+
+# Implemented in varargs-darwin-arm64.s for the Apple variadic calling convention.
