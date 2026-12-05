@@ -149,7 +149,7 @@ The keys are fixed snapshots included in each release. They include the reposito
 
 ## Encrypt a message
 
-After building the current source, use `e` to encrypt one text argument with the
+Starting with version 0.5.3, use `e` to encrypt one text argument with the
 bundled age recipient. It writes armored ciphertext to standard output by default
 and accepts `-o FILE` to write it to a new file.
 
