@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1
+
+- Rotate the bundled age recipient to the ML-KEM-768 + P-256 YubiKey key.
+- Use age 1.4 or newer to encrypt to the new recipient.
+
 ## 0.4.0
 
 - Remove the 3D avatar, full-screen terminal mode, and `crossterm` dependency.
