@@ -75,7 +75,7 @@ def program():
             ("SSH", [keys["ssh"].rstrip(), "lightjunction keys ssh"]),
             (title, examples),
         ]
-        const[f"summary_{lang}"] = "".join(f"\n  {title}\n" + "".join(f"  {line}\n" for line in lines)
+        const[f"summary_{lang}"] = "".join(f"\n  {title}\n\n" + "".join(f"  {line}\n" for line in lines)
                                              for title, lines in sections) + "\n"
         for name, entries in [("all", sections), *((n, [(n, [k])]) for n, k in keys.items())]:
             rendered = json.dumps({"command": "keys", "language": lang, "sections": [
@@ -116,7 +116,7 @@ def main():
         source.write_text(program(), encoding="utf-8")
         obj = build / ("lightjunction.obj" if windows else "lightjunction.o")
         sdk = ["--sysroot", str(args.sysroot.resolve())] if args.sysroot else []
-        run(sys.executable, asmx, source, "--clang", clang, "--target", target, "--emit", "obj", "-o", obj)
+        run(sys.executable, "-X", "utf8", asmx, source, "--clang", clang, "--target", target, "--emit", "obj", "-o", obj)
         runtime = build / "asmx-process.o"
         run(clang, f"--target={target}", *sdk, "-O2", "-DASMX_OS_SPAWN=1", "-DASMX_OS_WAIT=1",
             "-c", asmx.parent / "runtime" / "os_sdk.c", "-o", runtime)
@@ -139,6 +139,8 @@ def main():
             link += ["-Xlinker", "/entry:wmainCRTStartup", "-Xlinker", "bcrypt.lib"]
         else:
             link += ["-D_POSIX_C_SOURCE=200809L", "-D_XOPEN_SOURCE=700"]
+            if target.endswith("-apple-darwin"):
+                link += ["-D_DARWIN_C_SOURCE"]
         run(clang, f"--target={target}", *sdk, *link, *startup, obj, runtime, platform_source,
             ROOT / "asm" / "platform.c", *libraries, "-o", build / binary)
         (build / binary).replace(output)
