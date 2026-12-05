@@ -1,0 +1,43 @@
+name: Publish CLI to NuGet
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the published GitHub release
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: nuget
+    if: github.ref_name == github.event.repository.default_branch
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Prepare the tool from verified release assets
+        run: |
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          tag="cli-v$VERSION"
+          test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+          gh release download "$tag" --pattern 'lightjunction-v*' --pattern SHA256SUMS --dir cli/build/nuget-assets
+          python3 cli/scripts/package_distributions.py --assets cli/build/nuget-assets --version "$VERSION" --output cli/build/distributions
+          dotnet pack cli/build/distributions/nuget/lightjunction.csproj -p:PackageVersion="$VERSION" --output "$RUNNER_TEMP/packages"
+      - uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        id: login
+        with:
+          user: LIghtJUNction
+      - name: Publish the tool
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "$RUNNER_TEMP/packages/lightjunction.$VERSION.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
