@@ -2,7 +2,7 @@
 name = "lightjunction"
 version = "0.5.4"
 kind = "bin"
-description = "Public-key export and local age/OpenPGP file encryption"
+description = "Public keys, local age/OpenPGP encryption, and email drafts"
 repository = "https://github.com/LIghtJUNction/lightjunction"
 
 [build]

@@ -164,8 +164,12 @@ def main():
             libraries = [lib / "libc.a", builtins, lib / "crtn.o"]
             link += ["-fuse-ld=lld", "-static", "-nostdlib"]
         if windows:
-            link += ["-Xlinker", "/entry:wmainCRTStartup"]
-            libraries = ["bcrypt.lib", "ole32.lib", "shell32.lib"]
+            link += [
+                "-Xlinker", "/entry:wmainCRTStartup",
+                "-Xlinker", "bcrypt.lib",
+                "-Xlinker", "ole32.lib",
+                "-Xlinker", "shell32.lib",
+            ]
         run(clang, f"--target={target}", *sdk, *link, *startup, obj, *platform_objects,
             *libraries, "-o", build / binary)
         (build / binary).replace(output)
