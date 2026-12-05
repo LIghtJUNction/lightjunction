@@ -1,6 +1,7 @@
 """Run the retained black-box CLI tests against an ASMX executable."""
 
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,34 @@ import tempfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def check_windows_backend(binary, directory):
+    base = Path(directory) / '拡張 テスト'
+    tools = base / "tools"
+    temporary = base / "temp space"
+    tools.mkdir(parents=True)
+    temporary.mkdir()
+    age = tools / "age.exe"
+    subprocess.run(["rustc", "--edition=2024", ROOT / "tests/windows-backend.rs", "-o", age], check=True)
+    shutil.copyfile(age, tools / "gpg.exe")
+    input_path = base / "输入.txt"
+    input_path.write_bytes(b"plaintext\0bytes\xff\n")
+    environment = dict(os.environ, PATH=str(tools), TMP=str(temporary), TEMP=str(temporary))
+    for backend in ("age", "gpg"):
+        output = base / f"{backend} 密文.out"
+        arguments = [binary, "--no-timing", "encrypt", backend, "--input", input_path, "-o", output]
+        completed = subprocess.run(arguments, env=environment, capture_output=True)
+        assert completed.returncode == 0, completed.stderr
+        assert output.read_bytes() == b"fixture:" + input_path.read_bytes()
+        failed = subprocess.run(arguments, env=environment, capture_output=True)
+        assert failed.returncode == 1, failed.stderr
+        output.unlink()
+        failed = subprocess.run(arguments, env=dict(environment, LIGHTJUNCTION_TEST_FAIL="1"), capture_output=True)
+        assert failed.returncode == 1, failed.stderr
+        assert not output.exists()
+        assert not list(temporary.iterdir()), list(temporary.iterdir())
+    print("PASS: Windows backend arguments, Unicode paths, byte streams and staged output")
 
 
 def main():
@@ -28,6 +57,8 @@ def main():
                 env=environment, check=True,
             )
             subprocess.run([runner], check=True)
+        if os.name == "nt":
+            check_windows_backend(binary, directory)
 
 
 if __name__ == "__main__":

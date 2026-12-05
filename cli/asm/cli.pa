@@ -30,10 +30,6 @@
 .const try_help, "Try 'lightjunction --help'.\n\u0000"
 .const newline, "\n\u0000"
 
-.extern lj_clock()
-.extern lj_timing(command, status, started)
-.extern lj_stream_error()
-.extern lj_console_write(handle, text, bytes)
 
 .func length(text)
     mov n, 0

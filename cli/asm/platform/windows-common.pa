@@ -1,0 +1,39 @@
+.const path_separator, 92
+.const path_delimiter, ";"
+
+.extern lj_clock()
+.extern lj_is_terminal(stream)
+.extern lj_console_write(handle, text, bytes)
+.extern lj_stream_error()
+.extern lj_sync(handle)
+.extern lj_is_separator(byte)
+.extern lj_tool_leaf(name)
+.extern lj_path_segment(start, count)
+.extern lj_tool_path(candidate)
+.extern lj_path_missing(path)
+.extern lj_output_parent(path)
+.extern lj_temporary_base()
+.extern lj_new_temp(pattern, directory)
+.extern lj_create_key(path)
+.extern lj_set_gpg_home(path)
+.extern lj_link(staged, output)
+.extern lj_unlink(path)
+.extern lj_rmdir(path)
+.extern lj_is_dir(path)
+.extern lj_dir_open(path)
+.extern lj_dir_next(iterator)
+.extern lj_dir_close(iterator)
+.extern lj_spawn(path, arguments, count, streams)
+.extern lj_wait(process)
+
+.func lj_allocate(bytes)
+    os_alloc address, bytes
+    ret address
+
+.func lj_release(address)
+    os_free ignored, address
+    ret 0
+
+.func lj_random(buffer, size)
+    os_random status, buffer, size
+    ret status

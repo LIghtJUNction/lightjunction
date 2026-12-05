@@ -2,6 +2,7 @@
 
 ## 0.5.2
 
+- Implement the operating-system adapters in ASMX assembly.
 - Default to English CLI output. Chinese remains available with `--lang zh`.
 - Add an installable ASMR package for Linux x86-64.
 

@@ -1,0 +1,10 @@
+.extern opendir(path)
+.extern readdir(directory)
+
+.func lj_system_open_dir(path)
+    call dir, opendir, path
+    ret dir
+
+.func lj_system_read_dir(directory)
+    call current, readdir, directory
+    ret current

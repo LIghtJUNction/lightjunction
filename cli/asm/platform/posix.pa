@@ -1,0 +1,328 @@
+.const path_separator, "/"
+.const path_delimiter, ":"
+.const tmpdir_env, "TMPDIR\u0000"
+.const default_temp, "/tmp\u0000"
+.const gnupghome_env, "GNUPGHOME\u0000"
+
+.extern access(path, mode)
+.extern clock_gettime(clock, time)
+.extern closedir(directory)
+.extern dup2(from, to)
+.extern execv(path, argv)
+.extern fork()
+.extern lstat(path, record)
+.extern waitpid(pid, status, flags)
+.extern fcntl(fd, command, value)
+.extern fsync(fd)
+.extern isatty(fd)
+.extern link(source, target)
+.extern mkdtemp(pattern)
+.extern mkstemp(pattern)
+.extern openat(directory, path, flags, mode)
+.extern readlink(path, buffer, capacity)
+.extern realpath(path, buffer)
+.extern rmdir(path)
+.extern setenv(name, value, overwrite)
+.extern signal(number, handler)
+.extern unlink(path)
+
+.func main(argc, argv)
+    call ignored, signal, 13, 1
+    mov32 argc, argc
+    call status, lj_main, argc, argv
+    ret status
+
+.func lj_clock()
+    os_alloc time, 16
+    brz time, fail
+    addr config, monotonic_clock
+    load8 clock, config, 0
+    call status, clock_gettime, clock, time
+    mov32 status, status
+    brz status, read_time
+    os_free ignored, time
+fail:
+    ret 0
+read_time:
+    load64 seconds, time, 0
+    load64 nanos, time, 8
+    os_free ignored, time
+    mul total, seconds, 1000000000
+    add total, total, nanos
+    ret total
+
+.func lj_sync(handle)
+retry:
+    call status, fsync, handle
+    mov32 status, status
+    brz status, done
+    call reason, lj_errno
+    eq interrupted, reason, 4
+    br interrupted, retry
+done:
+    ret status
+
+.func lj_is_terminal(stream)
+    call result, isatty, stream
+    mov32 result, result
+    ret result
+
+.func lj_console_write(handle, text, count)
+    ret -2
+
+.func lj_stream_error()
+    call error, lj_errno
+    eq interrupted, error, 4
+    br interrupted, retry
+    ne failed, error, 32
+    ret failed
+retry:
+    ret 2
+
+.func lj_is_separator(byte)
+    eq yes, byte, 47
+    ret yes
+
+.func lj_tool_leaf(name)
+    ret name
+
+.func lj_path_segment(start, count)
+    br count, copy
+    addr dot, current_dir
+    call result, copy_string, dot
+    ret result
+copy:
+    call result, duplicate, start, count
+    ret result
+
+.func lj_dir_open(path)
+    call directory, lj_system_open_dir, path
+    ret directory
+
+.func lj_dir_next(directory)
+    call record, lj_system_read_dir, directory
+    brz record, done
+    addr config, dirent_name_offset
+    load8 offset, config, 0
+    add name, record, offset
+    call copy, copy_string, name
+    ret copy
+done:
+    ret 0
+
+.func lj_dir_close(directory)
+    call status, closedir, directory
+    mov32 status, status
+    ret status
+
+.func lj_tool_path(candidate)
+    call status, access, candidate, 1
+    mov32 status, status
+    br status, fail
+    call directory, lj_is_dir, candidate
+    br directory, fail
+    call result, copy_string, candidate
+    ret result
+fail:
+    ret 0
+
+.func is_symlink(path)
+    os_alloc buffer, 1
+    brz buffer, fail
+    call size, readlink, path, buffer, 1
+    os_free ignored, buffer
+    sge yes, size, 0
+    ret yes
+fail:
+    ret 0
+
+.func lj_path_missing(path)
+    os_alloc record, 256
+    brz record, no
+    call status, lstat, path, record
+    mov32 status, status
+    call error, lj_errno
+    os_free ignored, record
+    eq absent, error, 2
+    ne failed, status, 0
+    and missing, failed, absent
+    ret missing
+no:
+    ret 0
+
+.func lj_is_dir(path)
+    call symlink, is_symlink, path
+    br symlink, no
+    call dir, lj_system_open_dir, path
+    brz dir, no
+    call ignored, closedir, dir
+    ret 1
+no:
+    ret 0
+
+.func lj_output_parent(path)
+    call count, length, path
+loop:
+    brz count, default
+    sub count, count, 1
+    load8 byte, path, count
+    ne scan, byte, 47
+    br scan, loop
+    eq at_root, count, 0
+    add parent_count, count, at_root
+    call parent, duplicate, path, parent_count
+    ret parent
+default:
+    addr dot, current_dir
+    call parent, copy_string, dot
+    ret parent
+
+.func lj_temporary_base()
+    addr env, tmpdir_env
+    call value, environment, env
+    addr fallback, default_temp
+    select selected, value, value, fallback
+    call path, realpath, selected, 0
+    os_free ignored, value
+    ret path
+
+.func lj_new_temp(path, directory)
+    br directory, dir
+    call handle, mkstemp, path
+    mov32s handle, handle
+    slt bad, handle, 0
+    br bad, fail
+    call status, fcntl, handle, 2, 1
+    mov32 status, status
+    br status, close
+    ret handle
+close:
+    os_close ignored, handle
+    call ignored, unlink, path
+fail:
+    ret -1
+dir:
+    call result, mkdtemp, path
+    eq failed, result, 0
+    ret failed
+
+.func lj_create_key(path)
+    addr data, private_open_flags
+    load32 flags, data, 0
+    addr data, current_dir_fd
+    load32s directory, data, 0
+    call fd, openat, directory, path, flags, 384
+    mov32s fd, fd
+    ret fd
+
+.func lj_set_gpg_home(path)
+    addr name, gnupghome_env
+    call status, setenv, name, path, 1
+    mov32 status, status
+    ret status
+
+.func lj_link(staged, output)
+    call status, link, staged, output
+    mov32 status, status
+    ret status
+
+.func lj_unlink(path)
+    call status, unlink, path
+    mov32 status, status
+    ret status
+
+.func lj_rmdir(path)
+    call status, rmdir, path
+    mov32 status, status
+    ret status
+
+.func lj_spawn(path, arguments, count, streams)
+    add pointers, count, 2
+    shl size, pointers, 3
+    os_alloc block, size
+    brz block, fail
+    store64 block, 0, path
+    mov index, 0
+copy_args:
+    uge copied, index, count
+    br copied, spawn
+    shl offset, index, 3
+    load64 argument, arguments, offset
+    add offset, offset, 8
+    store64 block, offset, argument
+    add index, index, 1
+    jmp copy_args
+spawn:
+    shl offset, count, 3
+    add offset, offset, 8
+    store64 block, offset, 0
+    call pid, fork
+    mov32s pid, pid
+    brz pid, child
+    os_free ignored, block
+    ret pid
+child:
+    # Duplicate each redirected source first, so installing one standard
+    # descriptor can never clobber another redirection's source.
+    mov index, 0
+duplicate_handles:
+    shl offset, index, 3
+    load64 source, streams, offset
+    eq inherit, source, -1
+    br inherit, after_duplicate
+    call copy, fcntl, source, 0, 3
+    mov32s copy, copy
+    slt failed, copy, 0
+    br failed, child_fail
+    store64 streams, offset, copy
+    ult standard, source, 3
+    br standard, after_duplicate
+    os_close ignored, source
+after_duplicate:
+    add index, index, 1
+    ult more, index, 3
+    br more, duplicate_handles
+    mov index, 0
+redirect:
+    shl offset, index, 3
+    load64 source, streams, offset
+    eq inherit, source, -1
+    br inherit, after_redirect
+    call installed, dup2, source, index
+    mov32s installed, installed
+    slt failed, installed, 0
+    br failed, child_fail
+    os_close ignored, source
+after_redirect:
+    add index, index, 1
+    ult more, index, 3
+    br more, redirect
+    call ignored, signal, 13, 0
+    call ignored, execv, path, block
+child_fail:
+    os_exit 127
+fail:
+    ret -1
+
+.func lj_wait(process)
+    os_alloc status, 8
+    brz status, fail
+retry:
+    call waited, waitpid, process, status, 0
+    mov32s waited, waited
+    eq finished, waited, process
+    br finished, complete
+    call error, lj_errno
+    eq interrupted, error, 4
+    br interrupted, retry
+    os_free ignored, status
+fail:
+    ret -1
+complete:
+    load32 encoded, status, 0
+    os_free ignored, status
+    and signal, encoded, 127
+    br signal, fail
+    lshr code, encoded, 8
+    and code, code, 255
+    ret code

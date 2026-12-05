@@ -28,19 +28,6 @@
 .const err_gpg_failed, "gpg encryption failed. Requires GnuPG 2.2+ with --recipient-file support. See its diagnostic above.\u0000"
 .const err_memory, "Could not allocate encryption arguments\u0000"
 
-# Link ASMX's process SDK alongside the portable object using the target SDK.
-.extern asmx_os_spawn(path, arguments, count, stdio)
-.extern asmx_os_wait(process)
-.extern lj_is_terminal(stream)
-.extern lj_find_tool(tool)
-.extern lj_new_stage(output)
-.extern lj_stage_handle(stage)
-.extern lj_publish_stage(stage, output)
-.extern lj_drop_stage(stage)
-.extern lj_new_home(key, size)
-.extern lj_home_path(home)
-.extern lj_key_path(home)
-.extern lj_drop_home(home)
 
 .func standard_path(path)
     brz path, standard
@@ -180,10 +167,10 @@ spawn:
     store64 streams, 8, output_handle
     store64 streams, 16, -1
     lshr count, offset, 3
-    call process, asmx_os_spawn, tool, args, count, streams
+    call process, lj_spawn, tool, args, count, streams
     eq invalid, process, -1
     br invalid, backend_failed
-    call result, asmx_os_wait, process
+    call result, lj_wait, process
     br result, backend_failed
     brz stage, success
     call result, lj_publish_stage, stage, output

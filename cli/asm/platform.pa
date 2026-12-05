@@ -1,0 +1,365 @@
+.const path_env, "PATH\u0000"
+.const temporary_leaf, ".lightjunction-XXXXXXXXXXXXXXXX\u0000"
+.const recipient_leaf, "recipient.asc\u0000"
+.const status_ok, " status=ok elapsed=\u0000"
+.const status_error, " status=error elapsed=\u0000"
+.const timing_prefix, "[time] command=\u0000"
+.const unit_us, "us\n\u0000"
+.const unit_ms, "ms\n\u0000"
+.const unit_s, "s\n\u0000"
+.const current_dir, ".\u0000"
+.const parent_dir, "..\u0000"
+
+
+.func copy_bytes(target, source, count)
+    mov offset, 0
+loop:
+    uge done, offset, count
+    br done, end
+    load8 byte, source, offset
+    store8 target, offset, byte
+    add offset, offset, 1
+    jmp loop
+end:
+    ret 0
+
+.func duplicate(source, count)
+    add capacity, count, 1
+    os_alloc target, capacity
+    brz target, end
+    call ignored, copy_bytes, target, source, count
+    store8 target, count, 0
+end:
+    ret target
+
+.func copy_string(text)
+    call size, length, text
+    call result, duplicate, text, size
+    ret result
+
+.func join_path(parent, leaf)
+    call parent_len, length, parent
+    call leaf_len, length, leaf
+    add cap, parent_len, leaf_len
+    add cap, cap, 2
+    os_alloc result, cap
+    brz result, end
+    call ignored, copy_bytes, result, parent, parent_len
+    brz parent_len, append
+    sub last, parent_len, 1
+    load8 byte, parent, last
+    call separated, lj_is_separator, byte
+    br separated, append
+    addr data, path_separator
+    load8 separator, data, 0
+    store8 result, parent_len, separator
+    add parent_len, parent_len, 1
+append:
+    add tail, result, parent_len
+    add bytes, leaf_len, 1
+    call ignored, copy_bytes, tail, leaf, bytes
+end:
+    ret result
+
+.func environment(name)
+    os_env size, name, 0, 0
+    sle empty, size, 1
+    br empty, missing
+    os_alloc text, size
+    brz text, missing
+    os_env actual, name, text, size
+    sgt present, actual, 1
+    ugt overflow, actual, size
+    xor fits, overflow, 1
+    and usable, present, fits
+    br usable, found
+    os_free ignored, text
+missing:
+    ret 0
+found:
+    ret text
+
+.func lj_find_tool(name)
+    addr envname, path_env
+    call path, environment, envname
+    brz path, missing
+    call leaf, lj_tool_leaf, name
+    mov start, path
+    mov cursor, path
+    addr config, path_delimiter
+    load8 delimiter, config, 0
+scan:
+    load8 byte, cursor, 0
+    brz byte, segment
+    eq end, byte, delimiter
+    br end, segment
+    add cursor, cursor, 1
+    jmp scan
+segment:
+    sub count, cursor, start
+    call dir, lj_path_segment, start, count
+    brz dir, next
+    call candidate, join_path, dir, leaf
+    os_free ignored, dir
+    brz candidate, next
+    call result, lj_tool_path, candidate
+    os_free ignored, candidate
+    br result, found
+next:
+    brz byte, exhausted
+    add cursor, cursor, 1
+    mov start, cursor
+    jmp scan
+exhausted:
+    mov result, 0
+found:
+    os_free ignored, path
+    ret result
+missing:
+    ret 0
+
+.func lj_new_stage(output)
+    call missing, lj_path_missing, output
+    brz missing, fail
+    call parent, lj_output_parent, output
+    brz parent, fail
+    addr leaf, temporary_leaf
+    call path, join_path, parent, leaf
+    os_free ignored, parent
+    brz path, fail
+    os_alloc stage, 16
+    brz stage, free_path
+    call handle, lj_new_temp, path, 0
+    eq invalid, handle, -1
+    br invalid, free_stage
+    store64 stage, 0, path
+    store64 stage, 8, handle
+    ret stage
+free_stage:
+    os_free ignored, stage
+free_path:
+    os_free ignored, path
+fail:
+    ret 0
+
+.func lj_stage_handle(stage)
+    load64 handle, stage, 8
+    ret handle
+
+.func lj_publish_stage(stage, output)
+    load64 handle, stage, 8
+    call synced, lj_sync, handle
+    os_close closed, handle
+    store64 stage, 8, -1
+    or failed, synced, closed
+    br failed, end
+    load64 path, stage, 0
+    call failed, lj_link, path, output
+end:
+    ret failed
+
+.func lj_drop_stage(stage)
+    brz stage, done
+    load64 handle, stage, 8
+    eq closed, handle, -1
+    br closed, unlink
+    os_close ignored, handle
+unlink:
+    load64 path, stage, 0
+    call ignored, lj_unlink, path
+    os_free ignored, path
+    os_free ignored, stage
+done:
+    ret 0
+
+.func remove_tree(path)
+    call dir, lj_dir_open, path
+    brz dir, remove
+next:
+    call name, lj_dir_next, dir
+    brz name, close
+    addr dot, current_dir
+    call skip, same, dot, name
+    br skip, skip_entry
+    addr dot, parent_dir
+    call skip, same, dot, name
+    br skip, skip_entry
+    call child, join_path, path, name
+    os_free ignored, name
+    brz child, next
+    call reason, lj_unlink, child
+    brz reason, child_done
+    call recurse, lj_is_dir, child
+    brz recurse, child_done
+    call ignored, remove_tree, child
+child_done:
+    os_free ignored, child
+    jmp next
+skip_entry:
+    os_free ignored, name
+    jmp next
+close:
+    call ignored, lj_dir_close, dir
+remove:
+    call ignored, lj_rmdir, path
+    ret 0
+
+.func lj_drop_home(home)
+    brz home, done
+    load64 path, home, 0
+    load64 key, home, 8
+    call ignored, remove_tree, path
+    os_free ignored, key
+    os_free ignored, path
+    os_free ignored, home
+done:
+    ret 0
+
+.func lj_new_home(material, size)
+    call base, lj_temporary_base
+    brz base, fail
+    addr leaf, temporary_leaf
+    call path, join_path, base, leaf
+    os_free ignored, base
+    brz path, fail
+    os_alloc home, 16
+    brz home, free_path
+    call created, lj_new_temp, path, 1
+    br created, free_home
+    store64 home, 0, path
+    store64 home, 8, 0
+    addr leaf, recipient_leaf
+    call key, join_path, path, leaf
+    brz key, cleanup
+    store64 home, 8, key
+    call handle, lj_create_key, key
+    eq bad, handle, -1
+    br bad, cleanup
+    call failed, write_all, handle, material, size
+    os_close closed, handle
+    or error, failed, closed
+    br error, cleanup
+    call failed, lj_set_gpg_home, path
+    br failed, cleanup
+    ret home
+cleanup:
+    call ignored, lj_drop_home, home
+    ret 0
+free_home:
+    os_free ignored, home
+free_path:
+    os_free ignored, path
+fail:
+    ret 0
+
+.func lj_home_path(home)
+    load64 path, home, 0
+    ret path
+
+.func lj_key_path(home)
+    load64 path, home, 8
+    ret path
+
+.func write_all(handle, buffer, bytes)
+loop:
+    brz bytes, done
+    os_write sent, handle, buffer, bytes
+    sle failed, sent, 0
+    br failed, error
+    add buffer, buffer, sent
+    sub bytes, bytes, sent
+    jmp loop
+error:
+    call reason, lj_stream_error
+    eq retry, reason, 2
+    br retry, loop
+    ret 1
+done:
+    ret 0
+
+# Unsigned long division for timing. The divisors are small enough that doubling the remainder cannot overflow.
+.func divide(value, divisor)
+    mov bit, 64
+    mov quotient, 0
+    mov remainder, 0
+loop:
+    sub bit, bit, 1
+    lshr incoming, value, bit
+    and incoming, incoming, 1
+    shl remainder, remainder, 1
+    or remainder, remainder, incoming
+    ult keep, remainder, divisor
+    br keep, next
+    sub remainder, remainder, divisor
+    shl mark, 1, bit
+    or quotient, quotient, mark
+next:
+    br bit, loop
+    ret quotient
+
+.func timing_number(buffer, scaled)
+    call whole, divide, scaled, 1000
+    mul shifted, whole, 1000
+    sub fraction, scaled, shifted
+    call hundreds, divide, fraction, 100
+    mul shifted, hundreds, 100
+    sub fraction, fraction, shifted
+    call tens, divide, fraction, 10
+    mul shifted, tens, 10
+    sub ones, fraction, shifted
+    add hundreds, hundreds, 48
+    add tens, tens, 48
+    add ones, ones, 48
+    store8 buffer, 24, 46
+    store8 buffer, 25, hundreds
+    store8 buffer, 26, tens
+    store8 buffer, 27, ones
+    store8 buffer, 28, 0
+    mov offset, 24
+again:
+    call quotient, divide, whole, 10
+    mul shifted, quotient, 10
+    sub digit, whole, shifted
+    add digit, digit, 48
+    sub offset, offset, 1
+    store8 buffer, offset, digit
+    mov whole, quotient
+    br whole, again
+    add start, buffer, offset
+    ret start
+
+.func lj_timing(command, status, started)
+    call now, lj_clock
+    uge forward, now, started
+    sub duration, now, started
+    select duration, forward, duration, 0
+    uge seconds, duration, 1000000000
+    br seconds, use_seconds
+    uge milli, duration, 1000000
+    br milli, use_milli
+    addr suffix, unit_us
+    mov scaled, duration
+    jmp render
+use_seconds:
+    addr suffix, unit_s
+    call scaled, divide, duration, 1000000
+    jmp render
+use_milli:
+    addr suffix, unit_ms
+    call scaled, divide, duration, 1000
+render:
+    os_alloc buffer, 32
+    brz buffer, done
+    call number, timing_number, buffer, scaled
+    addr text, timing_prefix
+    call ignored, print, 2, text
+    call ignored, print, 2, command
+    addr ok, status_ok
+    addr error, status_error
+    select text, status, error, ok
+    call ignored, print, 2, text
+    call ignored, print, 2, number
+    call ignored, print, 2, suffix
+    os_free ignored, buffer
+done:
+    ret 0

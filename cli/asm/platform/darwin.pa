@@ -1,0 +1,12 @@
+.const dirent_name_offset, 21
+.const monotonic_clock, 6
+.const current_dir_fd, 254, 255, 255, 255
+# O_WRONLY | O_CREAT | O_EXCL (0xa01)
+.const private_open_flags, 1, 10, 0, 0
+
+.extern __error()
+
+.func lj_errno()
+    call pointer, __error
+    load32 error, pointer, 0
+    ret error

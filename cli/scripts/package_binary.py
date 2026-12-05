@@ -303,7 +303,7 @@ def assemble(project: Path, artifacts: Path, version: str, output: Path) -> None
     target = "x86_64-unknown-linux-musl"
     asmr_files = read_archive(archives[archive_name(version, target)], target)
     asmr_files["asmr.toml"] = read_regular(project / "asmr.toml")
-    for subdirectory, pattern in (("asm", "*"), ("keys", "*"), ("scripts", "build*")):
+    for subdirectory, pattern in (("asm", "**/*"), ("keys", "*"), ("scripts", "build*")):
         for source in sorted((project / subdirectory).glob(pattern)):
             if source.is_file():
                 asmr_files[source.relative_to(project).as_posix()] = read_regular(source)

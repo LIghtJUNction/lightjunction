@@ -1,0 +1,725 @@
+.const tool_age, "age.exe\u0000"
+.const tool_gpg, "gpg.exe\u0000"
+.const gpg_environment, "GNUPGHOME\u0000"
+.const hex_characters, "0123456789abcdef"
+.const find_pattern, "*\u0000"
+.const argv_error, "Arguments must be valid Unicode\u0000"
+
+.extern lj_main(argc, argv)
+.extern diagnostic(message)
+.extern length(text)
+.extern same(first, second)
+.extern divide(value, divisor)
+.extern duplicate(text, count)
+.extern join_path(path, leaf)
+.extern lj_allocate(bytes)
+.extern lj_release(address)
+.extern lj_random(buffer, size)
+
+.extern QueryPerformanceCounter(value)
+.extern QueryPerformanceFrequency(value)
+.extern GetLastError()
+.extern GetStdHandle(stream)
+.extern GetConsoleMode(handle, mode)
+.extern WriteConsoleW(handle, text, size, written, reserved)
+.extern WideCharToMultiByte(page, flags, wide, count, bytes, capacity, fallback, used_fallback)
+.extern MultiByteToWideChar(page, flags, bytes, count, wide, capacity)
+.extern GetFullPathNameW(path, capacity, buffer, leaf)
+.extern GetTempPathW(capacity, buffer)
+.extern GetFileAttributesW(path)
+.extern CreateDirectoryW(path, security)
+.extern CreateFileW(path, access, sharing, security, creation, flags, template)
+.extern DeleteFileW(path)
+.extern RemoveDirectoryW(path)
+.extern CreateHardLinkW(output, input, security)
+.extern FlushFileBuffers(handle)
+.extern SetEnvironmentVariableW(name, value)
+.extern FindFirstFileW(pattern, data)
+.extern FindNextFileW(handle, data)
+.extern FindClose(handle)
+.extern GetCurrentProcess()
+.extern DuplicateHandle(source_process, source, destination_process, destination, access, inherit, options)
+.extern CloseHandle(handle)
+.extern InitializeProcThreadAttributeList(attributes, count, flags, size)
+.extern UpdateProcThreadAttribute(attributes, flags, attribute, value, size, previous, previous_size)
+.extern DeleteProcThreadAttributeList(attributes)
+.extern CreateProcessW(application, command, process_security, thread_security, inherit, flags, environment, directory, startup, process)
+.extern WaitForSingleObject(handle, timeout)
+.extern GetExitCodeProcess(handle, code)
+
+.func wide_string(utf8)
+    call count, MultiByteToWideChar, 65001, 8, utf8, -1, 0, 0
+    mov32 count, count
+    brz count, fail
+    shl bytes, count, 1
+    call wide, lj_allocate, bytes
+    brz wide, fail
+    call used, MultiByteToWideChar, 65001, 8, utf8, -1, wide, count
+    mov32 used, used
+    eq success, used, count
+    br success, done
+    call ignored, lj_release, wide
+fail:
+    ret 0
+done:
+    ret wide
+
+.func utf8_string(wide)
+    call count, WideCharToMultiByte, 65001, 128, wide, -1, 0, 0, 0, 0
+    mov32 count, count
+    brz count, fail
+    call utf8, lj_allocate, count
+    brz utf8, fail
+    call used, WideCharToMultiByte, 65001, 128, wide, -1, utf8, count, 0, 0
+    mov32 used, used
+    eq success, used, count
+    br success, done
+    call ignored, lj_release, utf8
+fail:
+    ret 0
+done:
+    ret utf8
+
+.func wmain(argc, wide_argv)
+    mov32 argc, argc
+    shl size, argc, 3
+    call argv, lj_allocate, size
+    brz argv, fail
+    mov index, 0
+convert:
+    uge all, index, size
+    br all, run
+    load64 wide, wide_argv, index
+    call value, utf8_string, wide
+    brz value, invalid
+    store64 argv, index, value
+    add index, index, 8
+    jmp convert
+run:
+    call status, lj_main, argc, argv
+    jmp release
+invalid:
+    addr message, argv_error
+    call ignored, diagnostic, message
+    mov status, 2
+release:
+    brz index, done
+    sub index, index, 8
+    load64 value, argv, index
+    call ignored, lj_release, value
+    jmp release
+done:
+    call ignored, lj_release, argv
+    ret status
+fail:
+    ret 1
+
+.func lj_clock()
+    call storage, lj_allocate, 16
+    brz storage, fail
+    add other, storage, 8
+    call measured, QueryPerformanceCounter, storage
+    mov32 measured, measured
+    brz measured, release_fail
+    call measured, QueryPerformanceFrequency, other
+    mov32 measured, measured
+    brz measured, release_fail
+    load64 ticks, storage, 0
+    load64 frequency, storage, 8
+    call ignored, lj_release, storage
+    brz frequency, fail
+    call seconds, divide, ticks, frequency
+    mul consumed, seconds, frequency
+    sub rest, ticks, consumed
+    mul nanos, rest, 1000000000
+    call fraction, divide, nanos, frequency
+    mul total, seconds, 1000000000
+    add total, total, fraction
+    ret total
+release_fail:
+    call ignored, lj_release, storage
+fail:
+    ret 0
+
+.func lj_is_terminal(stream)
+    eq input, stream, 0
+    select selector, input, -10, -11
+    call handle, GetStdHandle, selector
+    call mode, lj_allocate, 4
+    brz mode, no
+    call terminal, GetConsoleMode, handle, mode
+    call ignored, lj_release, mode
+    mov32 terminal, terminal
+    ret terminal
+no:
+    ret 0
+
+.func lj_console_write(handle, text, bytes)
+    call mode, lj_allocate, 4
+    brz mode, fail
+    call console, GetConsoleMode, handle, mode
+    mov32 console, console
+    brz console, fallback
+    brz bytes, empty
+    ugt too_many, bytes, 2147483647
+    br too_many, release_error
+    call count, MultiByteToWideChar, 65001, 8, text, bytes, 0, 0
+    mov32 count, count
+    brz count, release_error
+    shl size, count, 1
+    call wide, lj_allocate, size
+    brz wide, release_error
+    call used, MultiByteToWideChar, 65001, 8, text, bytes, wide, count
+    mov32 used, used
+    ne invalid, used, count
+    br invalid, bad_write
+    mov remaining, count
+    mov cursor, wide
+write:
+    call success, WriteConsoleW, handle, cursor, remaining, mode, 0
+    mov32 success, success
+    brz success, bad_write
+    load32 copied, mode, 0
+    brz copied, bad_write
+    sub remaining, remaining, copied
+    shl step, copied, 1
+    add cursor, cursor, step
+    br remaining, write
+    call ignored, lj_release, wide
+empty:
+    call ignored, lj_release, mode
+    ret 0
+bad_write:
+    call ignored, lj_release, wide
+release_error:
+    call ignored, lj_release, mode
+fail:
+    ret 1
+fallback:
+    call ignored, lj_release, mode
+    ret -2
+
+.func lj_stream_error()
+    call status, GetLastError
+    mov32 status, status
+    eq pipe, status, 109
+    eq closed, status, 232
+    or ended, pipe, closed
+    xor error, ended, 1
+    ret error
+
+.func lj_sync(handle)
+    call ok, FlushFileBuffers, handle
+    mov32 ok, ok
+    eq failed, ok, 0
+    ret failed
+
+.func lj_is_separator(byte)
+    eq slash, byte, 47
+    eq backslash, byte, 92
+    or result, slash, backslash
+    ret result
+
+.func lj_tool_leaf(name)
+    addr age, tool_age
+    addr gpg, tool_gpg
+    load8 first, name, 0
+    eq use_age, first, 97
+    select leaf, use_age, age, gpg
+    ret leaf
+
+.func lj_path_segment(start, count)
+    brz count, missing
+    ult short, count, 2
+    br short, copy
+    load8 first, start, 0
+    sub last_offset, count, 1
+    load8 last, start, last_offset
+    eq first_quote, first, 34
+    eq last_quote, last, 34
+    and quoted, first_quote, last_quote
+    brz quoted, copy
+    add start, start, 1
+    sub count, count, 2
+    brz count, missing
+copy:
+    call text, duplicate, start, count
+    ret text
+missing:
+    ret 0
+
+.func native_full_path(path, parent)
+    call wide, wide_string, path
+    brz wide, fail
+    call cap, GetFullPathNameW, wide, 0, 0, 0
+    mov32 cap, cap
+    brz cap, free_input
+    shl bytes, cap, 1
+    add size, bytes, 8
+    call buffer, lj_allocate, size
+    brz buffer, free_input
+    add leaf_slot, buffer, bytes
+    store64 leaf_slot, 0, 0
+    call used, GetFullPathNameW, wide, cap, buffer, leaf_slot
+    mov32 used, used
+    brz used, free_buffer
+    uge overflow, used, cap
+    br overflow, free_buffer
+    brz parent, convert
+    load64 leaf, leaf_slot, 0
+    brz leaf, free_buffer
+    load16 first, leaf, 0
+    brz first, free_buffer
+    store16 leaf, 0, 0
+convert:
+    call result, utf8_string, buffer
+    call ignored, lj_release, buffer
+    call ignored, lj_release, wide
+    ret result
+free_buffer:
+    call ignored, lj_release, buffer
+free_input:
+    call ignored, lj_release, wide
+fail:
+    ret 0
+
+.func path_attributes(path)
+    call wide, wide_string, path
+    brz wide, invalid
+    call flags, GetFileAttributesW, wide
+    mov32 flags, flags
+    call ignored, lj_release, wide
+    ret flags
+invalid:
+    ret 4294967295
+
+.func lj_path_missing(path)
+    call wide, wide_string, path
+    brz wide, no
+    call flags, GetFileAttributesW, wide
+    mov32 flags, flags
+    call reason, GetLastError
+    mov32 reason, reason
+    call ignored, lj_release, wide
+    ne exists, flags, 4294967295
+    br exists, no
+    eq absent, reason, 2
+    eq missing, reason, 3
+    or result, absent, missing
+    ret result
+no:
+    ret 0
+
+.func lj_tool_path(candidate)
+    call flags, path_attributes, candidate
+    eq invalid, flags, 4294967295
+    br invalid, fail
+    and directory, flags, 16
+    br directory, fail
+    call path, native_full_path, candidate, 0
+    ret path
+fail:
+    ret 0
+
+.func lj_output_parent(path)
+    call parent, native_full_path, path, 1
+    ret parent
+
+.func lj_temporary_base()
+    call capacity, GetTempPathW, 0, 0
+    mov32 capacity, capacity
+    brz capacity, fail
+    shl bytes, capacity, 1
+    call wide, lj_allocate, bytes
+    brz wide, fail
+    call used, GetTempPathW, capacity, wide
+    mov32 used, used
+    brz used, release
+    uge overflow, used, capacity
+    br overflow, release
+    call path, utf8_string, wide
+    call ignored, lj_release, wide
+    brz path, fail
+    call full, native_full_path, path, 0
+    call ignored, lj_release, path
+    ret full
+release:
+    call ignored, lj_release, wide
+fail:
+    ret 0
+
+.func lj_new_temp(pattern, directory)
+    call size, length, pattern
+    sub start, size, 16
+    add suffix, pattern, start
+    call random, lj_allocate, 8
+    brz random, fail
+    addr hex, hex_characters
+    mov attempts, 64
+again:
+    call outcome, lj_random, random, 8
+    br outcome, release_fail
+    mov index, 0
+encode:
+    load8 value, random, index
+    lshr upper, value, 4
+    and lower, value, 15
+    load8 upper, hex, upper
+    load8 lower, hex, lower
+    shl offset, index, 1
+    store8 suffix, offset, upper
+    add offset, offset, 1
+    store8 suffix, offset, lower
+    add index, index, 1
+    ult encode_more, index, 8
+    br encode_more, encode
+    call wide, wide_string, pattern
+    brz wide, release_fail
+    br directory, mkdir
+    call result, CreateFileW, wide, 1073741824, 1, 0, 1, 128, 0
+    ne created, result, -1
+    jmp check
+mkdir:
+    call ok, CreateDirectoryW, wide, 0
+    mov32 created, ok
+    mov result, 0
+check:
+    call reason, GetLastError
+    mov32 reason, reason
+    call ignored, lj_release, wide
+    br created, done
+    eq exists, reason, 183
+    eq file_exists, reason, 80
+    or conflict, exists, file_exists
+    brz conflict, release_fail
+    sub attempts, attempts, 1
+    br attempts, again
+release_fail:
+    call ignored, lj_release, random
+fail:
+    ret -1
+done:
+    call ignored, lj_release, random
+    ret result
+
+.func lj_create_key(path)
+    call wide, wide_string, path
+    brz wide, fail
+    call handle, CreateFileW, wide, 1073741824, 0, 0, 1, 128, 0
+    call ignored, lj_release, wide
+    ret handle
+fail:
+    ret -1
+
+.func lj_set_gpg_home(path)
+    call wide, wide_string, path
+    brz wide, fail
+    addr variable, gpg_environment
+    call name, wide_string, variable
+    brz name, release
+    call ok, SetEnvironmentVariableW, name, wide
+    mov32 ok, ok
+    call ignored, lj_release, name
+    call ignored, lj_release, wide
+    eq failed, ok, 0
+    ret failed
+release:
+    call ignored, lj_release, wide
+fail:
+    ret 1
+
+.func lj_link(staged, output)
+    call from, wide_string, staged
+    brz from, fail
+    call to, wide_string, output
+    brz to, release_from
+    call ok, CreateHardLinkW, to, from, 0
+    mov32 ok, ok
+    call ignored, lj_release, to
+    call ignored, lj_release, from
+    eq failed, ok, 0
+    ret failed
+release_from:
+    call ignored, lj_release, from
+fail:
+    ret 1
+
+.func lj_unlink(path)
+    call wide, wide_string, path
+    brz wide, fail
+    call flags, GetFileAttributesW, wide
+    mov32 flags, flags
+    eq invalid, flags, 4294967295
+    br invalid, free_invalid
+    and kind, flags, 1040
+    eq reparse_dir, kind, 1040
+    br reparse_dir, junction
+    call ok, DeleteFileW, wide
+    jmp done
+junction:
+    call ok, RemoveDirectoryW, wide
+done:
+    mov32 ok, ok
+    call ignored, lj_release, wide
+    eq failed, ok, 0
+    ret failed
+free_invalid:
+    call ignored, lj_release, wide
+fail:
+    ret 1
+
+.func lj_rmdir(path)
+    call wide, wide_string, path
+    brz wide, fail
+    call ok, RemoveDirectoryW, wide
+    mov32 ok, ok
+    call ignored, lj_release, wide
+    eq failed, ok, 0
+    ret failed
+fail:
+    ret 1
+
+.func lj_is_dir(path)
+    call flags, path_attributes, path
+    and kind, flags, 1040
+    eq directory, kind, 16
+    ret directory
+
+# State contains the search handle, a first-entry flag and WIN32_FIND_DATAW.
+.func lj_dir_open(path)
+    addr leaf, find_pattern
+    call pattern, join_path, path, leaf
+    brz pattern, fail
+    call wide, wide_string, pattern
+    call ignored, lj_release, pattern
+    brz wide, fail
+    call state, lj_allocate, 608
+    brz state, free_pattern
+    add data, state, 16
+    call search, FindFirstFileW, wide, data
+    call ignored, lj_release, wide
+    eq invalid, search, -1
+    br invalid, free_state
+    store64 state, 0, search
+    store64 state, 8, 1
+    ret state
+free_state:
+    call ignored, lj_release, state
+    ret 0
+free_pattern:
+    call ignored, lj_release, wide
+fail:
+    ret 0
+
+.func lj_dir_next(state)
+    load64 first_entry, state, 8
+    br first_entry, first
+    load64 search, state, 0
+    add data, state, 16
+    call ok, FindNextFileW, search, data
+    mov32 ok, ok
+    brz ok, done
+    jmp copy
+first:
+    store64 state, 8, 0
+copy:
+    # cFileName starts 44 bytes into WIN32_FIND_DATAW.
+    add filename, state, 60
+    call result, utf8_string, filename
+    ret result
+done:
+    ret 0
+
+.func lj_dir_close(state)
+    load64 search, state, 0
+    call ignored, FindClose, search
+    call ignored, lj_release, state
+    ret 0
+
+# Quote one argument using the Windows CRT's backslash-and-quote rules.
+.func quoted_argument(output, input)
+    store8 output, 0, 34
+    add output, output, 1
+read:
+    mov slashes, 0
+count:
+    load8 byte, input, 0
+    ne plain, byte, 92
+    br plain, encode
+    add slashes, slashes, 1
+    add input, input, 1
+    jmp count
+encode:
+    eq end, byte, 0
+    eq quote, byte, 34
+    or double, end, quote
+    brz double, emit
+    shl slashes, slashes, 1
+    add slashes, slashes, quote
+emit:
+    brz slashes, after_slashes
+    store8 output, 0, 92
+    add output, output, 1
+    sub slashes, slashes, 1
+    jmp emit
+after_slashes:
+    br end, close
+    store8 output, 0, byte
+    add output, output, 1
+    add input, input, 1
+    jmp read
+close:
+    store8 output, 0, 34
+    add output, output, 1
+    ret output
+
+.func command_line(path, arguments, count)
+    call chars, length, path
+    add size, chars, chars
+    add size, size, 3
+    mov index, 0
+measure:
+    uge measured, index, count
+    br measured, allocate
+    shl offset, index, 3
+    load64 arg, arguments, offset
+    call chars, length, arg
+    add size, size, chars
+    add size, size, chars
+    add size, size, 3
+    add index, index, 1
+    jmp measure
+allocate:
+    call buffer, lj_allocate, size
+    brz buffer, fail
+    call cursor, quoted_argument, buffer, path
+    mov index, 0
+encode:
+    uge complete, index, count
+    br complete, finish
+    store8 cursor, 0, 32
+    add cursor, cursor, 1
+    shl offset, index, 3
+    load64 arg, arguments, offset
+    call cursor, quoted_argument, cursor, arg
+    add index, index, 1
+    jmp encode
+finish:
+    store8 cursor, 0, 0
+    call command, wide_string, buffer
+    call ignored, lj_release, buffer
+    ret command
+fail:
+    ret 0
+
+.func duplicate_streams(streams, handles)
+    call self, GetCurrentProcess
+    mov index, 0
+next:
+    shl offset, index, 3
+    load64 source, streams, offset
+    eq inherited, source, -1
+    brz inherited, duplicate
+    sub selector, -10, index
+    call source, GetStdHandle, selector
+duplicate:
+    add output, handles, offset
+    call ok, DuplicateHandle, self, source, self, output, 0, 1, 2
+    mov32 ok, ok
+    brz ok, failed
+    add index, index, 1
+    ult more, index, 3
+    br more, next
+    ret 1
+failed:
+    ret 0
+
+.func close_streams(handles)
+    mov offset, 0
+next:
+    load64 handle, handles, offset
+    brz handle, skip
+    call ignored, CloseHandle, handle
+skip:
+    add offset, offset, 8
+    ult more, offset, 24
+    br more, next
+    ret 0
+
+.func lj_spawn(path, arguments, count, streams)
+    call application, wide_string, path
+    brz application, fail
+    call command, command_line, path, arguments, count
+    brz command, free_application
+    # 112-byte STARTUPINFOEXW, 24-byte PROCESS_INFORMATION and a SIZE_T.
+    call startup, lj_allocate, 144
+    brz startup, free_command
+    mov offset, 0
+zero:
+    store64 startup, offset, 0
+    add offset, offset, 8
+    ult more, offset, 144
+    br more, zero
+    store32 startup, 0, 112
+    store32 startup, 60, 256
+    add handles, startup, 80
+    add info, startup, 112
+    add size_slot, startup, 136
+    mov result, -1
+    call ok, duplicate_streams, streams, handles
+    brz ok, cleanup
+    call ignored, InitializeProcThreadAttributeList, 0, 1, 0, size_slot
+    load64 size, size_slot, 0
+    brz size, cleanup
+    call attributes, lj_allocate, size
+    brz attributes, cleanup
+    call ok, InitializeProcThreadAttributeList, attributes, 1, 0, size_slot
+    mov32 ok, ok
+    brz ok, release_attributes
+    store64 startup, 104, attributes
+    # PROC_THREAD_ATTRIBUTE_HANDLE_LIST and EXTENDED_STARTUPINFO_PRESENT.
+    call ok, UpdateProcThreadAttribute, attributes, 0, 131074, handles, 24, 0, 0
+    mov32 ok, ok
+    brz ok, delete_attributes
+    call ok, CreateProcessW, application, command, 0, 0, 1, 524288, 0, 0, startup, info
+    mov32 ok, ok
+    brz ok, delete_attributes
+    load64 result, info, 0
+    load64 thread, info, 8
+    call ignored, CloseHandle, thread
+delete_attributes:
+    call ignored, DeleteProcThreadAttributeList, attributes
+release_attributes:
+    call ignored, lj_release, attributes
+cleanup:
+    call ignored, close_streams, handles
+    call ignored, lj_release, startup
+    call ignored, lj_release, command
+    call ignored, lj_release, application
+    ret result
+free_command:
+    call ignored, lj_release, command
+free_application:
+    call ignored, lj_release, application
+fail:
+    ret -1
+
+.func lj_wait(process)
+    call code, lj_allocate, 4
+    brz code, close_error
+    call result, WaitForSingleObject, process, -1
+    mov32 result, result
+    br result, release_error
+    call ok, GetExitCodeProcess, process, code
+    mov32 ok, ok
+    brz ok, release_error
+    load32 exit_code, code, 0
+    call ignored, lj_release, code
+    call ignored, CloseHandle, process
+    and result, exit_code, 255
+    ret result
+release_error:
+    call ignored, lj_release, code
+close_error:
+    call ignored, CloseHandle, process
+    ret -1

@@ -188,7 +188,7 @@ Encryption timings include the external tool and input/output processing.
 
 ## Develop
 
-`asmr.toml` defines the package and invokes the ASMX build. The portable assembly in `asm/` handles options, output selection and encryption orchestration. A C adapter bridges platform details such as Windows Unicode arguments, terminal output, private temporary files, and atomic publication. ASMX provides the process ABI and portable I/O instructions.
+`asmr.toml` defines the package and invokes the ASMX build. The ASMX assembly in `asm/` implements parsing, output, encryption orchestration, and the operating-system adapters. ASMX compiles the project for each target. The resulting program calls the target system libraries for terminal, file, and process operations.
 
 Build all release targets using their corresponding SDK and linker. On an ASMR host, pass the full Clang triple as a positional argument to the build hook:
 
@@ -217,7 +217,7 @@ uv run --no-project python scripts/check_crypto.py --binary build/lightjunction
 
 The [CLI release workflow](https://github.com/LIghtJUNction/lightjunction/blob/main/.github/workflows/cli-release.yml) builds and checks Linux, macOS, and Windows archives on x86-64 and ARM64. A version change in `cli/asmr.toml` on `main` starts the workflow. It can also be run manually with a version bump or an exact newer version.
 
-The `cli-vVERSION` GitHub release includes the six platform archives, `install.sh`, `install.ps1`, and `SHA256SUMS`.
+The `cli-vVERSION` GitHub release includes the six platform archives, a Linux x86-64 ASMR package, both installers, and `SHA256SUMS`.
 
 ## License
 

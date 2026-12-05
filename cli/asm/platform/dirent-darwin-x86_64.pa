@@ -1,0 +1,4 @@
+.extern lj_system_open_dir(path)
+.extern lj_system_read_dir(directory)
+
+# The actual implementations are Mach-O ABI aliases in dirent-darwin-x86_64.s.

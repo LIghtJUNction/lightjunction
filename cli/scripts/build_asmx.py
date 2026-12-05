@@ -51,7 +51,7 @@ def quote(value):
     return json.dumps(value, ensure_ascii=False)
 
 
-def program():
+def program(target):
     version = tomllib.loads((ROOT / "asmr.toml").read_text(encoding="utf-8"))["package"]["version"]
     const = {"version_text": f"lightjunction {version}\n"}
     for language in ("en", "zh"):
@@ -86,7 +86,20 @@ def program():
             const[f"json_{name}_{lang}"] = rendered + "\n"
     data = "".join(f".const {name}, {quote(value + chr(0))}\n"
                    for name, value in const.items())
-    sources = sorted((ROOT / "asm").glob("*.pa"))
+    assembly = ROOT / "asm"
+    sources = sorted(assembly.glob("*.pa"))
+    platform = assembly / "platform"
+    if target.endswith("-windows-msvc"):
+        sources.append(platform / "windows-common.pa")
+    else:
+        sources.extend([platform / "posix.pa", platform / (
+            "darwin.pa" if target.endswith("-apple-darwin") else "linux.pa"
+        )])
+        if target == "x86_64-apple-darwin":
+            constants = (platform / "dirent-darwin-x86_64.pa").read_text(encoding="utf-8")
+            data += constants
+        else:
+            sources.append(platform / "dirent-native.pa")
     headings, functions = zip(*(path.read_text(encoding="utf-8").split(".func ", 1)
                                 for path in sources), strict=True)
     arg_bytes = (7 + 2 * len(recipients)) * 8
@@ -113,15 +126,22 @@ def main():
     with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
         build = Path(scratch)
         source = build / "lightjunction.pa"
-        source.write_text(program(), encoding="utf-8")
+        source.write_text(program(target), encoding="utf-8")
         obj = build / ("lightjunction.obj" if windows else "lightjunction.o")
         sdk = ["--sysroot", str(args.sysroot.resolve())] if args.sysroot else []
         run(sys.executable, "-X", "utf8", asmx, source, "--clang", clang, "--target", target, "--emit", "obj", "-o", obj)
-        runtime = build / "asmx-process.o"
-        run(clang, f"--target={target}", *sdk, "-O2", "-DASMX_OS_SPAWN=1", "-DASMX_OS_WAIT=1",
-            "-c", asmx.parent / "runtime" / "os_sdk.c", "-o", runtime)
-        platform_source = ROOT / "asm" / ("windows.c" if windows else "posix.c")
-        link = ["-O2", "-Wall", "-Wextra", "-Werror"]
+        platform_objects = []
+        if windows:
+            adapter = build / "windows.obj"
+            run(sys.executable, "-X", "utf8", asmx, ROOT / "asm" / "platform" / "windows.pa",
+                "--clang", clang, "--target", target, "--emit", "obj", "-o", adapter)
+            platform_objects.append(adapter)
+        if target == "x86_64-apple-darwin":
+            adapter = build / "darwin-dirent.o"
+            run(clang, f"--target={target}", *sdk, "-c",
+                ROOT / "asm" / "platform" / "dirent-darwin-x86_64.s", "-o", adapter)
+            platform_objects.append(adapter)
+        link = []
         startup = []
         libraries = []
         if musl:
@@ -137,12 +157,8 @@ def main():
             link += ["-fuse-ld=lld", "-static", "-nostdlib"]
         if windows:
             link += ["-Xlinker", "/entry:wmainCRTStartup", "-Xlinker", "bcrypt.lib"]
-        else:
-            link += ["-D_POSIX_C_SOURCE=200809L", "-D_XOPEN_SOURCE=700"]
-            if target.endswith("-apple-darwin"):
-                link += ["-D_DARWIN_C_SOURCE"]
-        run(clang, f"--target={target}", *sdk, *link, *startup, obj, runtime, platform_source,
-            ROOT / "asm" / "platform.c", *libraries, "-o", build / binary)
+        run(clang, f"--target={target}", *sdk, *link, *startup, obj, *platform_objects,
+            *libraries, "-o", build / binary)
         (build / binary).replace(output)
     print(output)
 
