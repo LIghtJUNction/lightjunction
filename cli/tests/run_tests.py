@@ -36,7 +36,14 @@ def check_windows_backend(binary, directory):
         assert failed.returncode == 1, failed.stderr
         assert not output.exists()
         assert not list(temporary.iterdir()), list(temporary.iterdir())
-    print("PASS: Windows backend arguments, Unicode paths, byte streams and staged output")
+    for literal in ("", '拡張 "quoted"\\test\n' * 1_000):
+        completed = subprocess.run(
+            [binary, "--no-timing", "e", literal],
+            env=environment, capture_output=True, timeout=30,
+        )
+        assert completed.returncode == 0, completed.stderr
+        assert completed.stdout == b"fixture:" + literal.encode("utf-8")
+    print("PASS: Windows backend arguments, Unicode paths, literal text and staged output")
 
 
 def main():

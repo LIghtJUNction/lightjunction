@@ -1,10 +1,11 @@
-Public keys and local file encryption.
+Public keys and local encryption.
 
-Usage: lightjunction [OPTIONS] [COMMAND] [FORMAT]
+Usage: lightjunction [OPTIONS] [COMMAND] [ARGUMENT]
 
 Commands:
   keys [age|gpg|ssh]  Show or export bundled public keys
   encrypt age|gpg    Encrypt to the bundled public key
+  e TEXT             Encrypt literal text with age and write armored ciphertext
 
 Options:
   --input FILE       Plaintext file, or - for stdin (encrypt only)
@@ -19,4 +20,5 @@ Options:
 Examples:
   lightjunction keys age > recipient.txt
   lightjunction keys --json
+  lightjunction e "Hello, LIghtJUNction."
   lightjunction encrypt age --input note.txt -o note.txt.age

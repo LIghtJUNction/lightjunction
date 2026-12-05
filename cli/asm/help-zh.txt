@@ -1,10 +1,11 @@
-公钥导出与本地文件加密。
+公钥导出与本地加密。
 
-Usage: lightjunction [OPTIONS] [COMMAND] [FORMAT]
+Usage: lightjunction [OPTIONS] [COMMAND] [ARGUMENT]
 
 命令：
   keys [age|gpg|ssh]  查看或导出内置公钥
   encrypt age|gpg    使用内置公钥加密
+  e TEXT             使用 age 加密文本并输出文本格式的密文
 
 选项：
   --input FILE       明文文件，- 表示标准输入（仅加密）
@@ -19,4 +20,5 @@ Usage: lightjunction [OPTIONS] [COMMAND] [FORMAT]
 示例：
   lightjunction keys age > recipient.txt
   lightjunction keys --json
+  lightjunction e "Hello, LIghtJUNction."
   lightjunction encrypt age --input note.txt -o note.txt.age

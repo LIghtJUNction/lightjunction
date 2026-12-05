@@ -8,6 +8,7 @@
 .const flag_lang, "lang\u0000"
 .const cmd_keys, "keys\u0000"
 .const cmd_encrypt, "encrypt\u0000"
+.const cmd_encrypt_text, "e\u0000"
 .const cmd_error, "error\u0000"
 .const name_age, "age\u0000"
 .const name_gpg, "gpg\u0000"
@@ -21,11 +22,13 @@
 .const err_value, "An option requires a value\u0000"
 .const err_flag_value, "This option does not take a value\u0000"
 .const err_language, "Choose an interface language: en or zh\u0000"
-.const err_command, "Choose a command: keys or encrypt\u0000"
+.const err_command, "Choose a command: keys, encrypt, or e\u0000"
 .const err_key, "Choose a public-key format: age, gpg, or ssh\u0000"
 .const err_format, "Choose an encryption format: lightjunction encrypt age|gpg\u0000"
+.const err_text, "Supply one text argument: lightjunction e TEXT\u0000"
+.const err_text_input, "--input requires encrypt age or encrypt gpg\u0000"
 .const err_encrypt_json, "--json is for public keys; encryption writes ciphertext\u0000"
-.const err_encrypt_options, "--input, --output, and --armor require the encrypt command\u0000"
+.const err_encrypt_options, "--input requires encrypt; --output and --armor require encrypt or e\u0000"
 .const err_keys_json, "--json is available for keys only\u0000"
 .const try_help, "Try 'lightjunction --help'.\n\u0000"
 .const newline, "\n\u0000"
@@ -150,7 +153,7 @@ gpg:
 ssh:
     ret 3
 
-# Options record: command, format, input, output, language, flags.
+# Options record: command, format or text, input, output, language, flags.
 .func parse(argc, argv, options)
     mov index, 1
     mov flags, 0
@@ -271,7 +274,12 @@ assign_lang:
 positional:
     brz command, first_positional
     br subject, invalid
+    eq literal, command, 3
+    br literal, take_text
     call subject, format, token
+    jmp next
+take_text:
+    mov subject, token
     jmp next
 first_positional:
     addr text, cmd_keys
@@ -279,7 +287,13 @@ first_positional:
     br match, keys
     addr text, cmd_encrypt
     call match, same, token, text
+    br match, encrypt
+    addr text, cmd_encrypt_text
+    call match, same, token, text
     brz match, invalid_command
+    mov command, 3
+    jmp next
+encrypt:
     mov command, 2
     jmp next
 keys:
@@ -293,6 +307,8 @@ validate:
     eq encrypt, command, 2
     and json, flags, 16
     br encrypt, validate_encrypt
+    eq literal, command, 3
+    br literal, validate_text
     eq bad_key, subject, 4
     br bad_key, invalid_key
     and encryption_options, flags, 224
@@ -304,6 +320,11 @@ validate_encrypt:
     sub format_index, subject, 1
     ugt bad_format, format_index, 1
     br bad_format, invalid_format
+    br json, invalid_encrypt_json
+    jmp store
+validate_text:
+    brz subject, missing_text
+    br input_path, invalid_text_input
     br json, invalid_encrypt_json
 store:
     store64 options, 0, command
@@ -339,6 +360,12 @@ invalid_key:
     ret message
 invalid_format:
     addr message, err_format
+    ret message
+missing_text:
+    addr message, err_text
+    ret message
+invalid_text_input:
+    addr message, err_text_input
     ret message
 invalid_encrypt_json:
     addr message, err_encrypt_json
@@ -406,7 +433,7 @@ write:
     br help, show_help
     and version, flags, 4
     br version, show_version
-    switch command, show_help, 1, keys, 2, encrypt
+    switch command, show_help, 1, keys, 2, encrypt, 3, encrypt_text
 show_help:
     addr name, flag_help
     addr text, version_text
@@ -430,7 +457,11 @@ keys:
 encrypt:
     addr name, cmd_encrypt
     and armor, flags, 32
-    call status, encrypt_file, subject, input, output, armor
+    call status, encrypt_file, subject, input, output, armor, 0
+    jmp done
+encrypt_text:
+    addr name, cmd_encrypt_text
+    call status, encrypt_file, 1, 0, output, 1, subject
 done:
     and quiet, flags, 8
     br quiet, exit

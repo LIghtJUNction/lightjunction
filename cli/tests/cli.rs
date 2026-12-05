@@ -90,7 +90,7 @@ fn key_options_work_before_and_after_the_command() {
 fn chinese_help_is_available() {
     let help = run(&["--lang=zh", "--help"]);
     successful(&help);
-    assert!(text(&help.stdout).contains("公钥导出与本地文件加密"));
+    assert!(text(&help.stdout).contains("公钥导出与本地加密"));
     assert!(text(&help.stdout).contains("--input FILE"));
 }
 
@@ -103,7 +103,7 @@ fn english_is_the_default_even_under_a_chinese_locale() {
         .output()
         .expect("run with a Chinese locale");
     successful(&output);
-    assert!(text(&output.stdout).contains("Public keys and local file encryption"));
+    assert!(text(&output.stdout).contains("Public keys and local encryption"));
 }
 
 #[test]

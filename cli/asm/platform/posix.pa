@@ -17,6 +17,7 @@
 .extern link(source, target)
 .extern mkdtemp(pattern)
 .extern mkstemp(pattern)
+.extern pipe(handles)
 .extern readlink(path, buffer, capacity)
 .extern realpath(path, buffer)
 .extern rmdir(path)
@@ -233,6 +234,28 @@ dir:
     call status, rmdir, path
     mov32 status, status
     ret status
+
+.func lj_pipe(handles)
+    call status, pipe, handles
+    mov32 status, status
+    br status, fail
+    load32 reader, handles, 0
+    load32 writer, handles, 4
+    # The backend receives its redirected stdin but must not inherit the writer.
+    call status, lj_posix_fcntl, reader, 2, 1
+    mov32 status, status
+    br status, close
+    call status, lj_posix_fcntl, writer, 2, 1
+    mov32 status, status
+    br status, close
+    store64 handles, 0, reader
+    store64 handles, 8, writer
+    ret 0
+close:
+    os_close ignored, reader
+    os_close ignored, writer
+fail:
+    ret 1
 
 .func lj_spawn(path, arguments, count, streams)
     add pointers, count, 2

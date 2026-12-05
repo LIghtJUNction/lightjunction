@@ -144,6 +144,10 @@ fn invalid_encryption_usage_fails_before_reading_or_creating_files() {
         vec!["card", "--armor"],
         vec!["--input", "anything"],
         vec!["encrypt", "age", "extra"],
+        vec!["e"],
+        vec!["e", "one", "two"],
+        vec!["e", "text", "--input", "-"],
+        vec!["e", "text", "--json"],
     ] {
         let output = cli().args(&arguments).output().unwrap();
         assert_eq!(
@@ -286,6 +290,40 @@ mod unix {
                 harness.assert_received(PAYLOAD, protocol);
             }
         }
+    }
+
+    #[test]
+    fn literal_text_streams_to_age_with_armor() {
+        let harness = Harness::new();
+        let long = "-private test plaintext é\n".repeat(4_000);
+        for literal in ["", long.as_str()] {
+            let output = harness
+                .command()
+                .args(["--no-timing", "e", "--", literal])
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{}", text(&output.stderr));
+            assert_eq!(output.stdout, CIPHERTEXT);
+            assert!(output.stderr.is_empty());
+            assert_eq!(
+                fs::read(harness.root.join("received")).unwrap(),
+                literal.as_bytes()
+            );
+            let arguments = fs::read_to_string(harness.root.join("argv")).unwrap();
+            assert!(arguments.lines().any(|arg| arg == "--armor"));
+            assert!(!arguments.contains("private test plaintext"));
+        }
+        let destination = harness.output.join("message.age");
+        let output = harness
+            .command()
+            .args(["e", "age", "-o"])
+            .arg(&destination)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", text(&output.stderr));
+        assert!(output.stdout.is_empty());
+        assert_eq!(fs::read(&destination).unwrap(), CIPHERTEXT);
+        assert_eq!(fs::read(harness.root.join("received")).unwrap(), b"age");
     }
 
     #[test]

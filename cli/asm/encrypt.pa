@@ -92,10 +92,39 @@ done:
     store64 args, 120, token
     ret 128
 
-.func encrypt_file(subject, input, output, armor)
+# Close the writer before waiting so the backend can finish reading at EOF.
+.func encrypt_text_stream(tool, args, count, streams, literal)
+    os_alloc handles, 16
+    brz handles, fail
+    call status, lj_pipe, handles
+    br status, free_handles
+    load64 reader, handles, 0
+    load64 writer, handles, 8
+    os_free ignored, handles
+    store64 streams, 0, reader
+    call process, lj_spawn, tool, args, count, streams
+    os_close ignored, reader
+    eq invalid, process, -1
+    br invalid, close_writer
+    call size, length, literal
+    call written, write_all, writer, literal, size
+    os_close ignored, writer
+    call result, lj_wait, process
+    or status, written, result
+    ret status
+close_writer:
+    os_close ignored, writer
+    ret 1
+free_handles:
+    os_free ignored, handles
+fail:
+    ret 1
+
+.func encrypt_file(subject, input, output, armor, literal)
     call input, standard_path, input
     call output, standard_path, output
     br input, check_output
+    br literal, check_output
     call terminal, lj_is_terminal, 0
     br terminal, terminal_input
 check_output:
@@ -167,10 +196,15 @@ spawn:
     store64 streams, 8, output_handle
     store64 streams, 16, -1
     lshr count, offset, 3
+    br literal, spawn_literal
     call process, lj_spawn, tool, args, count, streams
     eq invalid, process, -1
     br invalid, backend_failed
     call result, lj_wait, process
+    jmp check_result
+spawn_literal:
+    call result, encrypt_text_stream, tool, args, count, streams, literal
+check_result:
     br result, backend_failed
     brz stage, success
     call result, lj_publish_stage, stage, output

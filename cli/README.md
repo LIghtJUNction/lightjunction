@@ -149,6 +149,19 @@ The keys are fixed snapshots included in each release. They include the reposito
 
 ## Encrypt a message
 
+After building the current source, use `e` to encrypt one text argument with the
+bundled age recipient. It writes armored ciphertext to standard output by default
+and accepts `-o FILE` to write it to a new file.
+
+```sh
+lightjunction e "Hello, LIghtJUNction."
+lightjunction e "Hello, LIghtJUNction." -o hello.age
+```
+
+Use `lightjunction e -- "-example"` for text that starts with a dash. The shell
+can record the argument in its history, and the argument can be visible in the
+system process list. For sensitive text, pipe it to `lightjunction encrypt age --armor`.
+
 Encryption delegates to `age` or `gpg` found on `PATH`. Install the tools for your chosen format using their official documentation:
 
 | Format | Required tools |
@@ -171,9 +184,9 @@ lightjunction encrypt gpg --input message.txt --armor
 | `--output FILE`, `-o FILE` | Create a new ciphertext file. Omit it or use `--output -` to write to standard output. |
 | `--armor` | Produce text-encoded ciphertext suitable for terminal output. |
 
-Encryption refuses to read plaintext from an interactive terminal: supply a file or pipe. Binary ciphertext is refused when standard output is a terminal; choose `--armor` or an output file.
+The long-form `encrypt` command reads plaintext from a file or pipe. Use `--armor` or an output file when standard output is a terminal.
 
-File output is staged and committed only after encryption succeeds, without replacing an existing destination. This atomic no-overwrite commit requires hard-link support on the destination filesystem. There is no overwrite option. Plaintext streams to the encryption tool without being placed in temporary files or process arguments by the CLI. Ciphertext written to standard output can already have been emitted when a later error occurs, so downstream consumers must check the command's exit status; in Bash pipelines, enable `set -o pipefail`.
+File output is staged and committed only after encryption succeeds, without replacing an existing destination. This atomic no-overwrite commit requires hard-link support on the destination filesystem. There is no overwrite option. The CLI streams plaintext to the encryption tool over standard input. Ciphertext written to standard output can already have been emitted when a later error occurs, so downstream consumers must check the command's exit status. In Bash pipelines, enable `set -o pipefail`.
 
 GPG runs with an isolated temporary home and the bundled key through `--recipient-file`. It skips user configuration, disables automatic key retrieval and agent startup, and leaves the default keyring untouched. Timing and diagnostics stay on standard error for both formats.
 

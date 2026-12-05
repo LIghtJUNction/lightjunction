@@ -29,6 +29,7 @@
 .extern GetFileAttributesW(path)
 .extern CreateDirectoryW(path, security)
 .extern CreateFileW(path, access, sharing, security, creation, flags, template)
+.extern CreatePipe(reader, writer, security, size)
 .extern DeleteFileW(path)
 .extern RemoveDirectoryW(path)
 .extern CreateHardLinkW(output, input, security)
@@ -645,6 +646,13 @@ skip:
     ult more, offset, 24
     br more, next
     ret 0
+
+.func lj_pipe(handles)
+    add writer, handles, 8
+    call ok, CreatePipe, handles, writer, 0, 0
+    mov32 ok, ok
+    eq failed, ok, 0
+    ret failed
 
 .func lj_spawn(path, arguments, count, streams)
     call application, wide_string, path
