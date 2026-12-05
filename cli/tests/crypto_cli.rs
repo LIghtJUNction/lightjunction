@@ -113,7 +113,7 @@ fn key_summary_and_json_are_available_without_encryption_tools() {
 #[test]
 fn bundled_snapshots_match_public_repository_files_and_contain_only_public_material() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
-    // The enclosing website is present in source checkouts, but not in a .crate archive.
+    // Check the mirrored keys when testing from the full website checkout.
     for (relative, embedded) in [("public/age-recipients.txt", AGE), ("pubkey.asc", GPG)] {
         let source = root.join(relative);
         if source.is_file() {
@@ -122,7 +122,7 @@ fn bundled_snapshots_match_public_repository_files_and_contain_only_public_mater
     }
     assert_eq!(
         text(SSH).trim(),
-        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIBRejvIqShvPCeZ2u8W8uUfFjWAHuASsak/cSusmurziAAAABHNzaDo="
+        "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAINA5porjA2XvYAMwDT/IXJL8+0364t+lQMahaPkbwGQwAAAADHNzaDpnaG9zdGtleQ== GhostKey"
     );
     for material in [AGE, GPG, SSH] {
         assert!(!text(material).contains("PRIVATE KEY"));

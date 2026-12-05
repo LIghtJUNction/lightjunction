@@ -1,12 +1,12 @@
 # Public key snapshots
 
-These public keys were checked on **2026-11-11** and are embedded in the CLI. Update them from their public sources when the owner rotates a key.
+The CLI embeds these public key snapshots. Update a snapshot when the owner rotates its key.
 
 | File | Public source |
 | --- | --- |
 | `age-recipients.txt` | [Repository age recipient](https://github.com/LIghtJUNction/lightjunction/blob/18376fd2c29e604173e395b7408ecde8a319b2f4/public/age-recipients.txt) |
 | `pubkey.asc` | [Repository OpenPGP public key](https://github.com/LIghtJUNction/lightjunction/blob/18376fd2c29e604173e395b7408ecde8a319b2f4/pubkey.asc) |
-| `ssh-public-keys.txt` | [GitHub's public SSH key endpoint](https://github.com/LIghtJUNction.keys) |
+| `ssh-public-keys.txt` | Owner-provided GhostKey public key |
 
 ## age
 
@@ -30,10 +30,10 @@ The primary key uses Ed25519; the encryption subkey uses Curve25519. Neither has
 
 ## SSH
 
-The GitHub endpoint returned one `sk-ssh-ed25519@openssh.com` public key. `ssh-keygen` parsed it successfully and reported:
+The GhostKey snapshot contains one `sk-ssh-ed25519@openssh.com` public key. On 2026-12-05, `ssh-keygen` reported this fingerprint:
 
 ```text
-SHA256:NrM5Ls5zD7WOL4q9nreHCr73cf2S1MTchNwi3OBuHCU
+SHA256:kVR9+zNNrKXHEqjaaDeJ4pWEFf/ZtKgQe+sFhX3n6ug
 ```
 
 The CLI outputs this key for inspection or copying. It does not install it into `authorized_keys` or change SSH access.
@@ -45,5 +45,5 @@ SHA-256 of the exact source bytes, including line endings:
 ```text
 ef3dda13332dfa92f3d07171fbd87512dce2a4594835c2e9aa1038a9a2e834c5  age-recipients.txt
 139eee87cf79d013d32802d971af660017540381000ec2267444933cf209d494  pubkey.asc
-b8ad58a854abeff3809b79a617567a4042ac68da7fbe453772523f058abc2e78  ssh-public-keys.txt
+b216733efc5a0bc626cd44f26d478a95aa9bc7660424b865171b05805a5f57b6  ssh-public-keys.txt
 ```

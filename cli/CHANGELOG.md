@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1
+
+- Embed the owner's GhostKey SSH public key.
+
 ## 0.5.0
 
 - Rewrite the CLI in portable ASMX assembly and manage builds with ASMR.
