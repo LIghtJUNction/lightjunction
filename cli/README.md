@@ -219,6 +219,20 @@ The [CLI release workflow](https://github.com/LIghtJUNction/lightjunction/blob/m
 
 The `cli-vVERSION` GitHub release includes the six platform archives, a Linux x86-64 ASMR package, both installers, and `SHA256SUMS`.
 
+## Registry packages
+
+The Cargo, npm, PyPI, and NuGet packages use the same verified assembly binaries
+as the GitHub release. Prepare them from an existing release:
+
+```sh
+gh release download cli-v0.5.2 --pattern 'lightjunction-v*' --pattern SHA256SUMS --dir build/registry-assets
+uv run --no-project python scripts/package_distributions.py --version 0.5.2 --assets build/registry-assets --output build/registry-packages
+```
+
+Cargo and npm build or pack from their respective generated directories. PyPI
+uses the prebuilt wheels under `pypi/`. Run `dotnet pack` from `nuget/` with
+the matching `PackageVersion` to produce the .NET tool package.
+
 ## License
 
 Original code is licensed under [Agent Upstream License 1.0-draft.1](LICENSE), the repository's custom license. Dependencies retain their own licenses. See the repository's [license scope](https://github.com/LIghtJUNction/lightjunction/blob/main/LICENSING.md) for details.
