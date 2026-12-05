@@ -397,6 +397,28 @@ mod unix {
         }
     }
 
+    #[test]
+    fn publication_never_replaces_a_destination_created_by_a_concurrent_writer() {
+        let harness = Harness::new();
+        let destination = harness.output.join("raced.enc");
+        let tool = harness.tools.join("age");
+        fs::write(
+            &tool,
+            format!("{FAKE_TOOL}printf '%s' 'other writer' > \"$TEST_DESTINATION\"\n"),
+        )
+        .unwrap();
+        let output = harness
+            .command()
+            .env("TEST_DESTINATION", &destination)
+            .args(["encrypt", "age", "-o"])
+            .arg(&destination)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "{}", text(&output.stderr));
+        assert_eq!(fs::read(&destination).unwrap(), b"other writer");
+        assert_eq!(fs::read_dir(&harness.output).unwrap().count(), 1);
+    }
+
     // Linux filesystems accept byte paths; macOS APFS rejects invalid UTF-8 names.
     #[cfg(target_os = "linux")]
     #[test]

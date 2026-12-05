@@ -53,16 +53,6 @@ def cpu_name():
     return platform.processor() or platform.machine()
 
 
-def rust_version():
-    try:
-        return subprocess.check_output(
-            [os.environ.get("RUSTC", "rustc"), "--version"], text=True,
-            stderr=subprocess.STDOUT, timeout=5
-        ).strip()
-    except (OSError, subprocess.SubprocessError):
-        return "unavailable; pass the build toolchain in PATH or RUSTC"
-
-
 def invoke(binary, args, environment):
     started = time.perf_counter_ns()
     result = subprocess.run(
@@ -131,7 +121,7 @@ def main():
         "environment": {
             "os": platform.system(), "os_release": platform.release(),
             "architecture": platform.machine(), "cpu": cpu_name(),
-            "logical_cpus": os.cpu_count(), "rustc": rust_version(),
+            "logical_cpus": os.cpu_count(),
             "python": platform.python_version(),
         },
         "method": {

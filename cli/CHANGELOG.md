@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Rewrite the CLI in portable ASMX assembly and manage builds with ASMR.
+- Preserve the command interface and six GitHub release targets. Build and version new releases from the ASMR manifest.
+
 ## 0.4.1
 
 - Rotate the bundled age recipient to the ML-KEM-768 + P-256 YubiKey key.

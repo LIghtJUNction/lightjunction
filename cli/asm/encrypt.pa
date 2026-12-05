@@ -1,0 +1,234 @@
+.const arg_encrypt, "--encrypt\u0000"
+.const arg_recipient, "--recipient\u0000"
+.const arg_output, "--output\u0000"
+.const arg_armor, "--armor\u0000"
+.const dash_token, "-\u0000"
+.const arg_no_options, "--no-options\u0000"
+.const arg_homedir, "--homedir\u0000"
+.const arg_batch, "--batch\u0000"
+.const arg_no_tty, "--no-tty\u0000"
+.const arg_no_agent, "--no-autostart\u0000"
+.const arg_no_keyring, "--no-keyring\u0000"
+.const arg_no_encrypt_to, "--no-encrypt-to\u0000"
+.const arg_no_retrieve, "--no-auto-key-retrieve\u0000"
+.const arg_no_import, "--no-auto-key-import\u0000"
+.const arg_key_locate, "--auto-key-locate\u0000"
+.const arg_clear, "clear\u0000"
+.const arg_no_dirmngr, "--disable-dirmngr\u0000"
+.const arg_recipient_file, "--recipient-file\u0000"
+.const err_terminal_input, "Pipe input to encrypt, or provide --input FILE\u0000"
+.const err_terminal_output, "Binary ciphertext needs --output FILE or a pipe; use --armor for terminal output\u0000"
+.const err_input, "Could not open the plaintext file\u0000"
+.const err_stage, "Could not stage ciphertext. Output already exists or its directory is unavailable.\u0000"
+.const err_publish, "Could not publish ciphertext without overwriting a file. The output filesystem must support hard links.\u0000"
+.const err_home, "Could not prepare a private GnuPG directory\u0000"
+.const err_age_tool, "age was not found. Install age 1.4+ and put it on PATH.\u0000"
+.const err_gpg_tool, "gpg was not found. Install GnuPG 2.2+ and put gpg on PATH.\u0000"
+.const err_age_failed, "age encryption failed. Requires age 1.4+ on PATH. See its diagnostic above.\u0000"
+.const err_gpg_failed, "gpg encryption failed. Requires GnuPG 2.2+ with --recipient-file support. See its diagnostic above.\u0000"
+.const err_memory, "Could not allocate encryption arguments\u0000"
+
+# Link ASMX's process SDK alongside the portable object using the target SDK.
+.extern asmx_os_spawn(path, arguments, count, stdio)
+.extern asmx_os_wait(process)
+.extern lj_is_terminal(stream)
+.extern lj_find_tool(tool)
+.extern lj_new_stage(output)
+.extern lj_stage_handle(stage)
+.extern lj_publish_stage(stage, output)
+.extern lj_drop_stage(stage)
+.extern lj_new_home(key, size)
+.extern lj_home_path(home)
+.extern lj_key_path(home)
+.extern lj_drop_home(home)
+
+.func standard_path(path)
+    brz path, standard
+    addr dash, dash_token
+    call match, same, path, dash
+    br match, standard
+    ret path
+standard:
+    ret 0
+
+.func age_arguments(args, recipients)
+    addr token, arg_encrypt
+    store64 args, 0, token
+    addr option, arg_recipient
+    mov offset, 8
+loop:
+    load8 first, recipients, 0
+    brz first, done
+    store64 args, offset, option
+    add offset, offset, 8
+    store64 args, offset, recipients
+    add offset, offset, 8
+    call size, length, recipients
+    add recipients, recipients, size
+    add recipients, recipients, 1
+    jmp loop
+done:
+    ret offset
+
+.func gpg_arguments(args, home)
+    addr token, arg_no_options
+    store64 args, 0, token
+    addr token, arg_homedir
+    store64 args, 8, token
+    call path, lj_home_path, home
+    store64 args, 16, path
+    addr token, arg_batch
+    store64 args, 24, token
+    addr token, arg_no_tty
+    store64 args, 32, token
+    addr token, arg_no_agent
+    store64 args, 40, token
+    addr token, arg_no_keyring
+    store64 args, 48, token
+    addr token, arg_no_encrypt_to
+    store64 args, 56, token
+    addr token, arg_no_retrieve
+    store64 args, 64, token
+    addr token, arg_no_import
+    store64 args, 72, token
+    addr token, arg_key_locate
+    store64 args, 80, token
+    addr token, arg_clear
+    store64 args, 88, token
+    addr token, arg_no_dirmngr
+    store64 args, 96, token
+    addr token, arg_recipient_file
+    store64 args, 104, token
+    call path, lj_key_path, home
+    store64 args, 112, path
+    addr token, arg_encrypt
+    store64 args, 120, token
+    ret 128
+
+.func encrypt_file(subject, input, output, armor)
+    call input, standard_path, input
+    call output, standard_path, output
+    br input, check_output
+    call terminal, lj_is_terminal, 0
+    br terminal, terminal_input
+check_output:
+    br output, setup
+    br armor, setup
+    call terminal, lj_is_terminal, 1
+    br terminal, terminal_output
+setup:
+    mov stage, 0
+    mov home, 0
+    mov tool, 0
+    mov args, 0
+    mov input_handle, -1
+    eq age, subject, 1
+    brz age, gpg_messages
+    addr command, name_age
+    addr missing, err_age_tool
+    addr failed, err_age_failed
+    jmp open_input
+gpg_messages:
+    addr command, name_gpg
+    addr missing, err_gpg_tool
+    addr failed, err_gpg_failed
+open_input:
+    brz input, stage_output
+    os_open input_handle, input, @read
+    eq invalid, input_handle, -1
+    br invalid, bad_input
+stage_output:
+    mov output_handle, -1
+    brz output, locate_tool
+    call stage, lj_new_stage, output
+    brz stage, bad_stage
+    call output_handle, lj_stage_handle, stage
+locate_tool:
+    call tool, lj_find_tool, command
+    brz tool, missing_tool
+    br age, prepare_age
+    addr key, key_gpg
+    call size, length, key
+    call home, lj_new_home, key, size
+    brz home, bad_home
+    os_alloc args, 176
+    brz args, bad_memory
+    call offset, gpg_arguments, args, home
+    jmp output_options
+prepare_age:
+    addr recipients, age_recipients
+    addr end, age_argument_bytes
+    load64 size, end, 0
+    os_alloc args, size
+    brz args, bad_memory
+    call offset, age_arguments, args, recipients
+output_options:
+    addr token, arg_output
+    store64 args, offset, token
+    add offset, offset, 8
+    addr token, dash_token
+    store64 args, offset, token
+    add offset, offset, 8
+    brz armor, spawn
+    addr token, arg_armor
+    store64 args, offset, token
+    add offset, offset, 8
+spawn:
+    # The final three slots are the explicit stdin, stdout, stderr handles.
+    add streams, args, offset
+    store64 streams, 0, input_handle
+    store64 streams, 8, output_handle
+    store64 streams, 16, -1
+    lshr count, offset, 3
+    call process, asmx_os_spawn, tool, args, count, streams
+    eq invalid, process, -1
+    br invalid, backend_failed
+    call result, asmx_os_wait, process
+    br result, backend_failed
+    brz stage, success
+    call result, lj_publish_stage, stage, output
+    br result, bad_publish
+success:
+    mov status, 0
+    jmp cleanup
+terminal_input:
+    addr message, err_terminal_input
+    call ignored, diagnostic, message
+    ret 2
+terminal_output:
+    addr message, err_terminal_output
+    call ignored, diagnostic, message
+    ret 2
+bad_input:
+    addr message, err_input
+    jmp error
+bad_stage:
+    addr message, err_stage
+    jmp error
+bad_publish:
+    addr message, err_publish
+    jmp error
+bad_home:
+    addr message, err_home
+    jmp error
+bad_memory:
+    addr message, err_memory
+    jmp error
+missing_tool:
+    mov message, missing
+    jmp error
+backend_failed:
+    mov message, failed
+error:
+    call ignored, diagnostic, message
+    mov status, 1
+cleanup:
+    call ignored, lj_drop_home, home
+    call ignored, lj_drop_stage, stage
+    os_free ignored, args
+    os_free ignored, tool
+    eq inherited, input_handle, -1
+    br inherited, done
+    os_close ignored, input_handle
+done:
+    ret status

@@ -25,11 +25,6 @@ env:
   RELEASE_BUMP: ${{ inputs.bump || 'none' }}
   CUSTOM_VERSION: ${{ inputs.version || '' }}
   MACOSX_DEPLOYMENT_TARGET: '11.0'
-  # Rust supplies the musl CRT; each native runner's C linker completes the binary.
-  CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: cc
-  CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: cc
-  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: '-Ctarget-feature=+crt-static'
-  CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_RUSTFLAGS: '-Ctarget-feature=+crt-static'
 
 jobs:
   check:
@@ -70,8 +65,6 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; Rust 1.99.1
         with:
           toolchain: 1.99.1
-          components: rustfmt, clippy
-          targets: ${{ matrix.target }}
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: '3.13'
@@ -87,12 +80,42 @@ jobs:
       - name: Prepare the version to validate
         id: version
         run: uv run --no-project python scripts/release.py prepare --bump "$RELEASE_BUMP" --version "$CUSTOM_VERSION"
-      - name: Format
-        run: cargo fmt --all -- --check
-      - name: Lint
-        run: cargo clippy --locked --all-targets --target "$TARGET" -- -D warnings
-      - name: Test
-        run: cargo test --locked --all-targets --target "$TARGET"
+      - name: Prepare Clang and musl on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld musl-tools
+          multiarch="$(uname -m)-linux-musl"
+          sdk="$RUNNER_TEMP/musl"
+          mkdir -p "$sdk"
+          ln -s "/usr/include/$multiarch" "$sdk/include"
+          ln -s "/usr/lib/$multiarch" "$sdk/lib"
+          test -f "$sdk/include/stdlib.h"
+          test -f "$sdk/lib/libc.a"
+      - name: Install pinned ASMR on its native host
+        if: runner.os == 'Linux' && runner.arch == 'X64'
+        run: |
+          tool="$RUNNER_TEMP/asmr"
+          curl --fail --location --retry 3 --output "$tool" https://github.com/asmrsh/asmr/releases/download/v0.10.15/asmr-linux-x86_64
+          printf '%s  %s\n' ffdef1452c894183774aeac33cb4c77bdc89d82952162a0af43f8ef17b67d192 "$tool" | sha256sum --check
+          chmod +x "$tool"
+      - name: Build native release binary with ASMX
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            if [ "$RUNNER_ARCH" = X64 ]; then
+              "$RUNNER_TEMP/asmr" build "$TARGET" --sysroot "$RUNNER_TEMP/musl"
+            else
+              uv run --no-project python scripts/build_asmx.py "$TARGET" --sysroot "$RUNNER_TEMP/musl"
+            fi
+          elif [ "$RUNNER_OS" = macOS ]; then
+            CLANG="$(xcrun --find clang)"
+            export CLANG
+            uv run --no-project python scripts/build_asmx.py "$TARGET" --sysroot "$(xcrun --sdk macosx --show-sdk-path)"
+          else
+            uv run --no-project python scripts/build_asmx.py "$TARGET"
+          fi
+      - name: Exercise CLI compatibility
+        run: uv run --no-project python tests/run_tests.py "build/$TARGET/$BINARY"
       - name: Test release, archive and installer safeguards
         run: |
           if [ "$TARGET" = aarch64-pc-windows-msvc ]; then
@@ -104,13 +127,11 @@ jobs:
           else
             uv run --no-project python -m unittest discover -s scripts -p 'test_*.py' -v
           fi
-      - name: Build native release binary
-        run: cargo build --release --locked --target "$TARGET" --bin lightjunction
       - name: Package and smoke-test the native executable
         id: package
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: uv run --no-project python scripts/package_binary.py build --target "$TARGET" --version "$VERSION" --binary "target/$TARGET/release/$BINARY" --output-dir "$RUNNER_TEMP/lightjunction-assets"
+        run: uv run --no-project python scripts/package_binary.py build --target "$TARGET" --version "$VERSION" --binary "build/$TARGET/$BINARY" --output-dir "$RUNNER_TEMP/lightjunction-assets"
       - name: Install the native archive through a local fixture
         env:
           ARCHIVE: ${{ steps.package.outputs.archive }}
@@ -121,15 +142,7 @@ jobs:
         run: bash scripts/install-crypto-test-tools.sh
       - name: Verify real age and OpenPGP encryption
         if: matrix.target == 'x86_64-unknown-linux-musl'
-        run: uv run --no-project python scripts/check_crypto.py --binary "target/$TARGET/release/$BINARY"
-      - name: Check crates.io package
-        if: matrix.target == 'x86_64-unknown-linux-musl'
-        env:
-          VERSION_CHANGED: ${{ steps.version.outputs.changed }}
-        run: |
-          flags=()
-          if [ "$VERSION_CHANGED" = true ]; then flags+=(--allow-dirty); fi
-          cargo publish --dry-run --locked "${flags[@]}"
+        run: uv run --no-project python scripts/check_crypto.py --binary "build/$TARGET/$BINARY"
       - name: Upload the verified native archive
         if: inputs.release_artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

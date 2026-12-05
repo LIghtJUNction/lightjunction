@@ -3,7 +3,7 @@ name: CLI Release
 on:
   push:
     branches: [main]
-    paths: ['cli/Cargo.toml']
+    paths: ['cli/asmr.toml']
   workflow_dispatch:
     inputs:
       bump:
@@ -28,7 +28,6 @@ env:
 jobs:
   validate:
     name: Native and installer verification
-    # Shared native builds use Rust's bundled musl CRT with the runner's C linker.
     # x64 covers all legacy installer error cases; ARM tests real installs with both PowerShell engines.
     # Real crypto validation accepts GnuPG's classic and AEAD encrypted-packet formats.
     uses: ./.github/workflows/cli-ci.yml
@@ -38,11 +37,11 @@ jobs:
       release_artifacts: true
 
   publish:
-    name: Publish to crates.io
+    name: Publish verified GitHub assets
     needs: validate
     # Validation can overlap; immutable publication is serialized and never cancelled.
     concurrency:
-      group: lightjunction-crates-io-publish
+      group: lightjunction-cli-publish
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -58,9 +57,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master; Rust 1.99.1
-        with:
-          toolchain: 1.99.1
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           python-version: '3.13'
@@ -70,14 +66,6 @@ jobs:
           pattern: binary-*
           path: ${{ runner.temp }}/lightjunction-archives
           merge-multiple: true
-      - name: Check publishing credential
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-        run: |
-          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
-            echo 'Missing repository or organization Actions secret CARGO_REGISTRY_TOKEN. Configure a crates.io token allowed to publish lightjunction, then rerun.' >&2
-            exit 1
-          fi
       - name: Require a clean, current default-branch checkout
         run: |
           test "$GITHUB_REF" = "refs/heads/$DEFAULT_BRANCH"
@@ -97,26 +85,17 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add cli/Cargo.toml cli/Cargo.lock
+          git add cli/asmr.toml
           git commit -m "chore(cli): release lightjunction $RELEASE_VERSION"
           git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
       - name: Prepare and validate the complete release asset set
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          cargo package --locked --manifest-path cli/Cargo.toml
           uv run --no-project python cli/scripts/package_binary.py assemble \
             --version "$RELEASE_VERSION" \
             --artifacts "$RUNNER_TEMP/lightjunction-archives" \
-            --crate "cli/target/package/lightjunction-$RELEASE_VERSION.crate" \
             --output-dir "$RUNNER_TEMP/lightjunction-release-assets"
-      - name: Publish and verify the registry checksum
-        env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          uv run --no-project python cli/scripts/release.py publish
-          cmp "cli/target/package/lightjunction-$RELEASE_VERSION.crate" "$RUNNER_TEMP/lightjunction-release-assets/lightjunction-$RELEASE_VERSION.crate"
       - name: Tag the verified release
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
@@ -139,7 +118,8 @@ jobs:
           notes="$RUNNER_TEMP/lightjunction-release.md"
           assets="$RUNNER_TEMP/lightjunction-release-assets"
           verified=$(mktemp -d "$RUNNER_TEMP/lightjunction-release-check.XXXXXX")
-          printf '<!-- lightjunction-cli-release -->\nA small command-line tool for public keys and local age/OpenPGP encryption.\n\nNative binaries are available for Linux, macOS and Windows on x86_64 and ARM64. Every download is listed in SHA256SUMS.\n\nQuick install on Linux/macOS:\n```sh\ninstaller=$(mktemp) && curl -fsSL https://github.com/LIghtJUNction/lightjunction/releases/download/%s/install.sh -o "$installer" && sh "$installer" --version %s\n```\n\nWindows: download install.ps1 and run it with -Version %s.\n\nCargo alternative:\n```sh\ncargo install lightjunction --locked --version %s\n```\n' "$RELEASE_TAG" "$RELEASE_VERSION" "$RELEASE_VERSION" "$RELEASE_VERSION" > "$notes"
+          # shellcheck disable=SC2016
+          printf '<!-- lightjunction-cli-release -->\nA small command-line tool for public keys and local age/OpenPGP encryption.\n\nNative binaries are available for Linux, macOS and Windows on x86_64 and ARM64. Every download is listed in SHA256SUMS.\n\nQuick install on Linux/macOS:\n```sh\ninstaller=$(mktemp) && curl -fsSL https://github.com/LIghtJUNction/lightjunction/releases/download/%s/install.sh -o "$installer" && sh "$installer" --version %s\n```\n\nWindows: download install.ps1 and run it with -Version %s.\n\n' "$RELEASE_TAG" "$RELEASE_VERSION" "$RELEASE_VERSION" > "$notes"
           if draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
             if [ "$draft" != true ]; then
               gh release download "$RELEASE_TAG" --dir "$verified"

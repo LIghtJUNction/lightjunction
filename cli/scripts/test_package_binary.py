@@ -1,7 +1,6 @@
 """Exercise archive integrity, target identity, reproducibility and release completeness."""
 
 import hashlib
-import io
 import shutil
 import struct
 import subprocess
@@ -52,26 +51,17 @@ class PackageTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
-        self.crate = self.root / "crate"
-        self.crate.mkdir()
-        (self.crate / "Cargo.toml").write_text(
+        self.project = self.root / "project"
+        self.project.mkdir()
+        (self.project / "asmr.toml").write_text(
             f'[package]\nname="lightjunction"\nversion="{VERSION}"\n'
         )
-        (self.crate / "LICENSE").write_bytes(b"license bytes\n")
-        (self.crate / "README.md").write_bytes(b"readme bytes\n")
-        (self.crate / "install.sh").write_bytes(b"#!/bin/sh\nexit 0\n")
-        (self.crate / "install.ps1").write_bytes(b"exit 0\n")
+        (self.project / "LICENSE").write_bytes(b"license bytes\n")
+        (self.project / "README.md").write_bytes(b"readme bytes\n")
+        (self.project / "install.sh").write_bytes(b"#!/bin/sh\nexit 0\n")
+        (self.project / "install.ps1").write_bytes(b"exit 0\n")
         self.artifacts = self.root / "artifacts"
         self.artifacts.mkdir()
-        self.package = self.root / f"lightjunction-{VERSION}.crate"
-        self.write_crate(VERSION)
-
-    def write_crate(self, version):
-        content = f'[package]\nname="lightjunction"\nversion="{version}"\n'.encode()
-        with tarfile.open(self.package, "w:gz") as archive:
-            member = tarfile.TarInfo(f"lightjunction-{VERSION}/Cargo.toml")
-            member.size = len(content)
-            archive.addfile(member, io.BytesIO(content))
 
     def write_archives(self):
         for target in packaging.TARGETS:
@@ -80,8 +70,8 @@ class PackageTests(unittest.TestCase):
                 target,
                 {
                     packaging.binary_name(target): executable(target),
-                    "LICENSE": (self.crate / "LICENSE").read_bytes(),
-                    "README.md": (self.crate / "README.md").read_bytes(),
+                    "LICENSE": (self.project / "LICENSE").read_bytes(),
+                    "README.md": (self.project / "README.md").read_bytes(),
                 },
             )
 
@@ -166,17 +156,17 @@ class PackageTests(unittest.TestCase):
         binary.write_bytes(executable(target))
         output = self.root / "packed"
         with self.assertRaises(ValueError):
-            packaging.build(self.crate, binary, target, "0.2.2", output)
+            packaging.build(self.project, binary, target, "0.2.2", output)
         self.assertFalse(output.exists())
         with (
             mock.patch("package_binary.native_smoke", side_effect=ValueError("wrong version")),
             self.assertRaises(ValueError),
         ):
-            packaging.build(self.crate, binary, target, VERSION, output)
+            packaging.build(self.project, binary, target, VERSION, output)
         self.assertEqual(list(output.iterdir()), [])
 
     def smoke_with_help(self, help_text, default_help=None, corrupt_key=None):
-        key_dir = self.crate / "keys"
+        key_dir = self.project / "keys"
         key_dir.mkdir(exist_ok=True)
         outputs = {
             ("--version",): f"lightjunction {VERSION}\n".encode(),
@@ -202,7 +192,7 @@ class PackageTests(unittest.TestCase):
             mock.patch("package_binary.read_archive", return_value={"lightjunction": b"fixture"}),
             mock.patch("package_binary.subprocess.run", side_effect=run),
         ):
-            packaging.native_smoke(self.root / "unused.tar.gz", packaging.TARGETS[0], VERSION, self.crate)
+            packaging.native_smoke(self.root / "unused.tar.gz", packaging.TARGETS[0], VERSION, self.project)
 
     def test_native_smoke_uses_help_and_all_key_formats(self):
         self.smoke_with_help(b"Usage: lightjunction [keys|encrypt]\n")
@@ -229,13 +219,13 @@ class PackageTests(unittest.TestCase):
             ):
                 self.smoke_with_help(b"Usage: lightjunction keys encrypt", corrupt_key=format_name)
 
-    def test_assembly_emits_all_ten_assets_and_strict_checksums(self):
+    def test_assembly_emits_all_nine_assets_and_strict_checksums(self):
         self.write_archives()
         output = self.root / "release"
-        packaging.assemble(self.crate, self.artifacts, self.package, VERSION, output)
-        self.assertEqual(len(list(output.iterdir())), 10)
+        packaging.assemble(self.project, self.artifacts, VERSION, output)
+        self.assertEqual(len(list(output.iterdir())), 9)
         lines = (output / "SHA256SUMS").read_text().splitlines()
-        self.assertEqual(len(lines), 9)
+        self.assertEqual(len(lines), 8)
         for line in lines:
             self.assertRegex(line, r"^[0-9a-f]{64}  [A-Za-z0-9._-]+$")
             checksum, name = line.split("  ")
@@ -245,32 +235,26 @@ class PackageTests(unittest.TestCase):
         self.assertTrue((output / "SHA256SUMS").read_bytes().endswith(b"\n"))
         self.assertNotIn(b"\r", (output / "SHA256SUMS").read_bytes())
 
-    def test_missing_extra_or_mixed_version_artifacts_cannot_be_assembled(self):
+    def test_missing_or_extra_artifacts_cannot_be_assembled(self):
         self.write_archives()
         removed = self.artifacts / packaging.archive_name(VERSION, packaging.TARGETS[-1])
         removed.unlink()
         with self.assertRaises(ValueError):
             packaging.assemble(
-                self.crate, self.artifacts, self.package, VERSION, self.root / "missing"
+                self.project, self.artifacts, VERSION, self.root / "missing"
             )
         (self.artifacts / "unreviewed.exe").write_bytes(b"unreviewed")
         with self.assertRaises(ValueError):
             packaging.assemble(
-                self.crate, self.artifacts, self.package, VERSION, self.root / "extra"
+                self.project, self.artifacts, VERSION, self.root / "extra"
             )
 
-    def test_different_documentation_and_cargo_versions_are_rejected(self):
+    def test_different_documentation_is_rejected(self):
         self.write_archives()
-        self.write_crate("0.2.0")
+        (self.project / "README.md").write_bytes(b"new docs not in artifacts")
         with self.assertRaises(ValueError):
             packaging.assemble(
-                self.crate, self.artifacts, self.package, VERSION, self.root / "wrong-crate"
-            )
-        self.write_crate(VERSION)
-        (self.crate / "README.md").write_bytes(b"new docs not in artifacts")
-        with self.assertRaises(ValueError):
-            packaging.assemble(
-                self.crate, self.artifacts, self.package, VERSION, self.root / "wrong-docs"
+                self.project, self.artifacts, VERSION, self.root / "wrong-docs"
             )
 
     def test_published_assets_are_immutable(self):

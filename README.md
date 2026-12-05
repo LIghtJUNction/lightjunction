@@ -50,7 +50,7 @@ lightjunction keys --json
 
 Command timings go to standard error by default, so redirected public-key files contain only the key material.
 
-With Rust 1.99.1+, you can also use `cargo install lightjunction --locked`. If unsigned scripts are blocked, use a [manual download](cli/README.md#manual-download). See the [CLI guide](cli/README.md) for commands, version selection, encryption dependencies, and development.
+Use a [manual download](cli/README.md#manual-download) if unsigned scripts are blocked. See the [CLI guide](cli/README.md) for commands, encryption dependencies, and building from source with ASMR and ASMX.
 
 ## Shell library
 

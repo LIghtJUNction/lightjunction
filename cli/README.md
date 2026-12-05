@@ -2,7 +2,7 @@
 
 A small command-line utility for exporting LIghtJUNction’s public keys and encrypting files with age or OpenPGP.
 
-Built in Rust with [`zclap`](https://crates.io/crates/zclap). Public keys are bundled for offline use; encryption uses locally installed tools.
+Built from portable ASMX assembly and managed with ASMR. Public keys are bundled for offline use; encryption uses locally installed tools.
 
 ## Install
 
@@ -73,15 +73,17 @@ Get-FileHash .\lightjunction-v0.4.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
 
 Compare the complete hash with that archive's entry in `SHA256SUMS`, then extract it and copy `lightjunction` or `lightjunction.exe` into a directory on `PATH`. The checksum manifest comes from the same GitHub release: it checks download integrity and is not an independent publisher signature. Binaries are not signed with a macOS Developer ID or Windows Authenticode certificate; macOS builds are not notarized.
 
-### Build with Cargo
+### Build from source
 
-With Rust 1.99.1 or later:
+On x86-64 Linux, install [ASMR 0.10.15 or later](https://github.com/asmrsh/asmr/releases), Python 3.11+, Clang, Git, and the system C development files. From a checkout:
 
 ```sh
-cargo install lightjunction --locked
+cd cli
+asmr build
+./build/lightjunction --version
 ```
 
-From a repository checkout, use `cargo install --path cli --locked` instead. Run `lightjunction` to see the commands. It prints help and exits in both interactive terminals and pipelines. Encryption commands additionally require the [local encryption tools](#encrypt-a-message).
+The build fetches a pinned ASMX revision into `build/`. Set `ASMX` to the path of an existing ASMX executable to use that checkout. The previous Rust release remains available as `cargo install lightjunction --locked --version 0.4.1`.
 
 ### Uninstall a binary installation
 
@@ -178,26 +180,36 @@ Encryption timings include the external tool and input/output processing.
 
 ## Develop
 
-The crate is in the `cli/` directory of the [lightjunction repository](https://github.com/LIghtJUNction/lightjunction). From that directory:
+`asmr.toml` defines the package and invokes the ASMX build. The portable assembly in `asm/` handles options, output selection and encryption orchestration. A C adapter bridges platform details such as Windows Unicode arguments, terminal output, private temporary files, and atomic publication. ASMX provides the process ABI and portable I/O instructions.
+
+Build all release targets using their corresponding SDK and linker. On an ASMR host, pass the full Clang triple as a positional argument to the build hook:
 
 ```sh
-cargo fmt --all -- --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --locked --all-targets
-cargo build --release --locked
-uv run --no-project python -m unittest discover -s scripts -p 'test_*.py' -v
-cargo run --release --locked -- keys
+asmr build x86_64-unknown-linux-musl --sysroot /path/to/musl-sdk
+asmr build aarch64-apple-darwin --sysroot /path/to/MacOSX.sdk
 ```
 
-The parser is pinned to `zclap = "=0.1.4"`, the crate’s only dependency. The release workflow builds Linux, macOS, and Windows archives on x86_64 and ARM64 and checks installers, public keys, and encryption.
+On a host without ASMR, use the same build entry point through Python:
+
+```sh
+uv run --no-project python scripts/build_asmx.py aarch64-pc-windows-msvc
+```
+
+Set `CLANG` to select the target compiler. Explicit targets write to `build/<triple>/lightjunction` or `build/<triple>/lightjunction.exe`. On Windows, use a Clang installation with access to the matching Visual Studio libraries and Windows SDK. The Linux release builds require LLD and a sysroot with the target musl headers under `include/` and the static library and startup objects under `lib/`.
+
+From `cli/`, run the compatibility suite with Rust 1.99.1 or later. Rust compiles the retained black-box tests only.
+
+```sh
+asmr test
+uv run --no-project python -m unittest discover -s scripts -p 'test_*.py' -v
+uv run --no-project python scripts/check_crypto.py --binary build/lightjunction
+```
 
 ## Release
 
-The repository's [CLI release workflow](https://github.com/LIghtJUNction/lightjunction/blob/main/.github/workflows/cli-release.yml) publishes to crates.io using the GitHub Actions secret `CARGO_REGISTRY_TOKEN`.
+The [CLI release workflow](https://github.com/LIghtJUNction/lightjunction/blob/main/.github/workflows/cli-release.yml) builds and checks Linux, macOS, and Windows archives on x86-64 and ARM64. A version change in `cli/asmr.toml` on `main` starts the workflow. It can also be run manually with a version bump or an exact newer version.
 
-Run it manually with `bump` set to `none`, `patch`, `minor`, or `major`, or provide a custom version. A version change in `cli/Cargo.toml` pushed to `main` also starts the release workflow. Publication runs after the workflow's checks; dependency-only changes do not republish an existing version.
-
-The `cli-vVERSION` GitHub release includes the six platform archives, `install.sh`, `install.ps1`, and `SHA256SUMS`. Binary installation uses those assets directly and does not run Cargo.
+The `cli-vVERSION` GitHub release includes the six platform archives, `install.sh`, `install.ps1`, and `SHA256SUMS`.
 
 ## License
 

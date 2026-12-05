@@ -28,7 +28,7 @@ TARGETS = (
     "aarch64-pc-windows-msvc",
 )
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\Z")
-CRATE = Path(__file__).resolve().parents[1]
+PROJECT = Path(__file__).resolve().parents[1]
 
 
 def check_version(version: str) -> None:
@@ -195,7 +195,7 @@ def read_archive(path: Path, target: str) -> dict[str, bytes]:
     return files
 
 
-def native_smoke(archive: Path, target: str, version: str, crate: Path) -> None:
+def native_smoke(archive: Path, target: str, version: str, project: Path) -> None:
     files = read_archive(archive, target)
     with tempfile.TemporaryDirectory(prefix="lightjunction-smoke-") as temporary:
         executable = Path(temporary) / binary_name(target)
@@ -230,13 +230,13 @@ def native_smoke(archive: Path, target: str, version: str, crate: Path) -> None:
             ("age", "age-recipients.txt"),
             ("gpg", "pubkey.asc"),
         ):
-            if run("keys", format_name) != read_regular(crate / "keys" / filename):
+            if run("keys", format_name) != read_regular(project / "keys" / filename):
                 raise ValueError(f"Packaged binary exports different {format_name} public keys")
 
 
-def build(crate: Path, binary: Path, target: str, version: str, output: Path) -> Path:
+def build(project: Path, binary: Path, target: str, version: str, output: Path) -> Path:
     name = archive_name(version, target)
-    manifest = tomllib.loads(read_regular(crate / "Cargo.toml").decode())
+    manifest = tomllib.loads(read_regular(project / "asmr.toml").decode())
     if manifest["package"]["name"] != "lightjunction" or manifest["package"]["version"] != version:
         raise ValueError("Manifest name/version does not match the requested release")
     if binary.name != binary_name(target):
@@ -245,14 +245,14 @@ def build(crate: Path, binary: Path, target: str, version: str, output: Path) ->
     check_binary(data, target)
     files = {
         binary.name: data,
-        "LICENSE": read_regular(crate / "LICENSE"),
-        "README.md": read_regular(crate / "README.md"),
+        "LICENSE": read_regular(project / "LICENSE"),
+        "README.md": read_regular(project / "README.md"),
     }
     output.mkdir(parents=True, exist_ok=True)
     destination = output / name
     write_archive(destination, target, files)
     try:
-        native_smoke(destination, target, version, crate)
+        native_smoke(destination, target, version, project)
     except Exception:
         destination.unlink()
         raise
@@ -273,7 +273,7 @@ def digest(path: Path) -> str:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def assemble(crate: Path, artifacts: Path, package: Path, version: str, output: Path) -> None:
+def assemble(project: Path, artifacts: Path, version: str, output: Path) -> None:
     check_version(version)
     expected = {archive_name(version, target) for target in TARGETS}
     archives = directory_files(artifacts)
@@ -286,25 +286,12 @@ def assemble(crate: Path, artifacts: Path, package: Path, version: str, output: 
     for target in TARGETS:
         files = read_archive(archives[archive_name(version, target)], target)
         for name in ("LICENSE", "README.md"):
-            if files[name] != read_regular(crate / name):
+            if files[name] != read_regular(project / name):
                 raise ValueError(f"{target} contains different {name} content")
-    if package.name != f"lightjunction-{version}.crate":
-        raise ValueError("Unexpected Cargo archive filename")
-    read_regular(package)
-    with tarfile.open(package, "r:gz") as archive:
-        member = archive.getmember(f"lightjunction-{version}/Cargo.toml")
-        if not member.isfile():
-            raise ValueError("Cargo manifest must be a regular file")
-        source = archive.extractfile(member)
-        if source is None:
-            raise ValueError("Cargo archive does not contain its manifest")
-        metadata = tomllib.loads(source.read().decode())["package"]
-        if metadata["name"] != "lightjunction" or metadata["version"] != version:
-            raise ValueError("Cargo archive name/version does not match the native archives")
-    assets = {**archives, package.name: package}
+    assets = dict(archives)
     for installer in ("install.sh", "install.ps1"):
-        read_regular(crate / installer)
-        assets[installer] = crate / installer
+        read_regular(project / installer)
+        assets[installer] = project / installer
     if output.exists() and any(output.iterdir()):
         raise ValueError("Release output directory must be empty")
     output.mkdir(parents=True, exist_ok=True)
@@ -338,7 +325,6 @@ def main() -> None:
     assembly = commands.add_parser("assemble", help="Verify and collect all release assets")
     assembly.add_argument("--version", required=True)
     assembly.add_argument("--artifacts", type=Path, required=True)
-    assembly.add_argument("--crate", type=Path, required=True)
     assembly.add_argument("--output-dir", type=Path, required=True)
     comparison = commands.add_parser("compare", help="Require identical published assets")
     comparison.add_argument("--expected", type=Path, required=True)
@@ -346,15 +332,15 @@ def main() -> None:
     args = parser.parse_args()
     try:
         if args.command == "build":
-            archive = build(CRATE, args.binary, args.target, args.version, args.output_dir)
+            archive = build(PROJECT, args.binary, args.target, args.version, args.output_dir)
             outputs = {"archive": str(archive), "asset": archive.name}
             print(json.dumps(outputs))
             if output := os.environ.get("GITHUB_OUTPUT"):
                 with Path(output).open("a", encoding="utf-8", newline="\n") as stream:
                     stream.write("".join(f"{key}={value}\n" for key, value in outputs.items()))
         elif args.command == "assemble":
-            assemble(CRATE, args.artifacts, args.crate, args.version, args.output_dir)
-            print("Verified six native archives, two installers, one crate and SHA256SUMS")
+            assemble(PROJECT, args.artifacts, args.version, args.output_dir)
+            print("Verified six native archives, two installers and SHA256SUMS")
         else:
             compare(args.expected, args.actual)
             print("All published asset names and SHA-256 checksums match")
