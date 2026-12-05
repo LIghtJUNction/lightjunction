@@ -73,6 +73,14 @@ Get-FileHash .\lightjunction-v0.4.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
 
 Compare the complete hash with that archive's entry in `SHA256SUMS`, then extract it and copy `lightjunction` or `lightjunction.exe` into a directory on `PATH`. The checksum manifest comes from the same GitHub release: it checks download integrity and is not an independent publisher signature. Binaries are not signed with a macOS Developer ID or Windows Authenticode certificate; macOS builds are not notarized.
 
+### Install with ASMR
+
+On Linux x86-64, use the public ASMR registry:
+
+```sh
+asmr install lightjunction
+```
+
 ### Build from source
 
 On x86-64 Linux, install [ASMR 0.10.15 or later](https://github.com/asmrsh/asmr/releases), Python 3.11+, Clang, Git, and the system C development files. From a checkout:
@@ -168,7 +176,7 @@ GPG runs with an isolated temporary home and the bundled key through `--recipien
 | `--help`, `-h` | Show commands and controls |
 | `--version`, `-V` | Show the installed version |
 
-Language selection checks `LC_ALL`, then `LC_MESSAGES`, then `LANG`. An explicit `--lang` takes precedence. Output contains no terminal color or cursor-control sequences.
+Output defaults to English. Use `--lang zh` for Chinese help and key descriptions. Output contains no terminal color or cursor-control sequences.
 
 Help, keys, JSON, and ciphertext go to standard output. Timings go to standard error, so exported files and pipelines receive only the requested content. Argument parsing failures still emit a diagnostic timing line, even when `--no-timing` is present.
 

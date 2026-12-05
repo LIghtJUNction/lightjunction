@@ -95,33 +95,15 @@ fn chinese_help_is_available() {
 }
 
 #[test]
-fn explicit_language_overrides_locale() {
+fn english_is_the_default_even_under_a_chinese_locale() {
     let output = cli()
         .env("LC_ALL", "zh_CN.UTF-8")
-        .args(["--lang", "en"])
+        .env("LC_MESSAGES", "zh_TW.UTF-8")
+        .env("LANG", "zh-HK")
         .output()
-        .expect("run with explicit language");
+        .expect("run with a Chinese locale");
     successful(&output);
     assert!(text(&output.stdout).contains("Public keys and local file encryption"));
-}
-
-#[test]
-fn locale_precedence_is_preserved() {
-    for (all, messages, lang, expected) in [
-        ("zh_CN.UTF-8", "en_US.UTF-8", "en_US.UTF-8", "公钥导出"),
-        ("", "zh_TW.UTF-8", "en_US.UTF-8", "公钥导出"),
-        ("", "", "zh-HK", "公钥导出"),
-        ("C", "zh_CN.UTF-8", "zh_CN.UTF-8", "Public keys"),
-    ] {
-        let output = cli()
-            .env("LC_ALL", all)
-            .env("LC_MESSAGES", messages)
-            .env("LANG", lang)
-            .output()
-            .expect("run with locale");
-        successful(&output);
-        assert!(text(&output.stdout).contains(expected));
-    }
 }
 
 #[test]

@@ -219,13 +219,16 @@ class PackageTests(unittest.TestCase):
             ):
                 self.smoke_with_help(b"Usage: lightjunction keys encrypt", corrupt_key=format_name)
 
-    def test_assembly_emits_all_nine_assets_and_strict_checksums(self):
+    def test_assembly_emits_all_ten_assets_and_strict_checksums(self):
         self.write_archives()
         output = self.root / "release"
         packaging.assemble(self.project, self.artifacts, VERSION, output)
-        self.assertEqual(len(list(output.iterdir())), 9)
+        self.assertEqual(len(list(output.iterdir())), 10)
         lines = (output / "SHA256SUMS").read_text().splitlines()
-        self.assertEqual(len(lines), 8)
+        self.assertEqual(len(lines), 9)
+        with tarfile.open(output / f"lightjunction-{VERSION}-asmr.tar.gz") as package:
+            self.assertEqual(package.extractfile("asmr.toml").read(), (self.project / "asmr.toml").read_bytes())
+            self.assertEqual(package.getmember("lightjunction").mode, 0o755)
         for line in lines:
             self.assertRegex(line, r"^[0-9a-f]{64}  [A-Za-z0-9._-]+$")
             checksum, name = line.split("  ")

@@ -14,9 +14,6 @@
 .const name_ssh, "ssh\u0000"
 .const name_en, "en\u0000"
 .const name_zh, "zh\u0000"
-.const lc_all, "LC_ALL\u0000"
-.const lc_messages, "LC_MESSAGES\u0000"
-.const lang, "LANG\u0000"
 .const err_prefix, "error: \u0000"
 .const err_usage, "Unexpected positional argument\u0000"
 .const err_unknown, "Unknown option\u0000"
@@ -95,48 +92,6 @@ done:
     call ignored, print, 2, eol
     ret 0
 
-.func locale_zh()
-    addr key, lc_all
-    os_env size, key, 0, 0
-    sgt found, size, 1
-    br found, read_locale
-    addr key, lc_messages
-    os_env size, key, 0, 0
-    sgt found, size, 1
-    br found, read_locale
-    addr key, lang
-    os_env size, key, 0, 0
-    sle missing, size, 1
-    br missing, english
-read_locale:
-    ult too_short, size, 3
-    br too_short, english
-    os_alloc text, size
-    brz text, english
-    os_env actual, key, text, size
-    ugt too_large, actual, size
-    br too_large, release_english
-    load8 a, text, 0
-    load8 b, text, 1
-    load8 delimiter, text, 2
-    or a, a, 32
-    or b, b, 32
-    eq z, a, 122
-    eq h, b, 104
-    and match, z, h
-    eq end, delimiter, 0
-    eq underscore, delimiter, 95
-    eq dash, delimiter, 45
-    or separator, underscore, dash
-    or separator, separator, end
-    and result, match, separator
-    os_free ignored, text
-    ret result
-release_english:
-    os_free ignored, text
-english:
-    ret 0
-
 # The flag index is both its repeat-detection bit and its dispatch key.
 .func long_flag(name)
     addr text, flag_help
@@ -208,7 +163,7 @@ ssh:
     mov input_path, 0
     mov output_path, 0
     mov positional_only, 0
-    call chinese, locale_zh
+    mov chinese, 0
 next:
     uge done, index, argc
     br done, validate

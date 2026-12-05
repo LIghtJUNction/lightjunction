@@ -131,7 +131,9 @@ def check_binary(data: bytes, target: str) -> None:
         raise ValueError("Malformed executable header") from error
 
 
-def write_archive(path: Path, target: str, files: dict[str, bytes]) -> None:
+def write_archive(
+    path: Path, target: str, files: dict[str, bytes], extra_executables: set[str] = frozenset(),
+) -> None:
     executable = binary_name(target)
     if "windows" in target:
         with zipfile.ZipFile(
@@ -141,7 +143,7 @@ def write_archive(path: Path, target: str, files: dict[str, bytes]) -> None:
                 member = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
                 member.create_system = 3
                 member.external_attr = (
-                    stat.S_IFREG | (0o755 if name == executable else 0o644)
+                    stat.S_IFREG | (0o755 if name == executable or name in extra_executables else 0o644)
                 ) << 16
                 member.compress_type = zipfile.ZIP_DEFLATED
                 archive.writestr(member, content, compresslevel=9)
@@ -154,7 +156,7 @@ def write_archive(path: Path, target: str, files: dict[str, bytes]) -> None:
             for name, content in files.items():
                 member = tarfile.TarInfo(name)
                 member.size = len(content)
-                member.mode = 0o755 if name == executable else 0o644
+                member.mode = 0o755 if name == executable or name in extra_executables else 0o644
                 member.mtime = 0
                 archive.addfile(member, io.BytesIO(content))
 
@@ -297,6 +299,16 @@ def assemble(project: Path, artifacts: Path, version: str, output: Path) -> None
     output.mkdir(parents=True, exist_ok=True)
     for name, source in sorted(assets.items()):
         shutil.copyfile(source, output / name)
+    asmr_name = f"lightjunction-{version}-asmr.tar.gz"
+    target = "x86_64-unknown-linux-musl"
+    asmr_files = read_archive(archives[archive_name(version, target)], target)
+    asmr_files["asmr.toml"] = read_regular(project / "asmr.toml")
+    for subdirectory, pattern in (("asm", "*"), ("keys", "*"), ("scripts", "build*")):
+        for source in sorted((project / subdirectory).glob(pattern)):
+            if source.is_file():
+                asmr_files[source.relative_to(project).as_posix()] = read_regular(source)
+    write_archive(output / asmr_name, target, asmr_files, extra_executables={"scripts/build-asmx"})
+    assets[asmr_name] = output / asmr_name
     checksum = "".join(f"{digest(output / name)}  {name}\n" for name in sorted(assets))
     (output / "SHA256SUMS").write_text(checksum, encoding="ascii", newline="\n")
 
@@ -340,7 +352,7 @@ def main() -> None:
                     stream.write("".join(f"{key}={value}\n" for key, value in outputs.items()))
         elif args.command == "assemble":
             assemble(PROJECT, args.artifacts, args.version, args.output_dir)
-            print("Verified six native archives, two installers and SHA256SUMS")
+            print("Verified six native archives, an ASMR package, two installers and SHA256SUMS")
         else:
             compare(args.expected, args.actual)
             print("All published asset names and SHA-256 checksums match")

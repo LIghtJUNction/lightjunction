@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Default to English CLI output. Chinese remains available with `--lang zh`.
+- Add an installable ASMR package for Linux x86-64.
+
 ## 0.5.1
 
 - Embed the owner's GhostKey SSH public key.
