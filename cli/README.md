@@ -6,9 +6,28 @@ Built from portable ASMX assembly and managed with ASMR. Public keys are bundled
 
 ## Install
 
-The installers download the binary for your operating system and CPU, verify its SHA-256 checksum, and install it for your user. Rust and administrator privileges are not required.
+Choose an installation method for your platform.
 
-### Linux and macOS
+| Channel | Install command | Requirements |
+| --- | --- | --- |
+| [PyPI](https://pypi.org/project/lightjunction/) | `uv tool install lightjunction` | uv |
+| [ASMR](https://asmrsh.github.io/asmr-index/li/gh/lightjunction) | `asmr install lightjunction` | ASMR on Linux x86-64 |
+| [AUR](https://aur.archlinux.org/packages/lightjunction-bin) | `yay -S lightjunction-bin` | Arch Linux with yay |
+| [crates.io](https://crates.io/crates/lightjunction) | `cargo install lightjunction --locked` | Cargo and Rust 1.85+ |
+| [npm](https://www.npmjs.com/package/lightjunction) | `npm install -g lightjunction` | Node.js and npm |
+| [NuGet](https://www.nuget.org/packages/lightjunction/) | `dotnet tool install --global lightjunction` | .NET 10 SDK |
+
+Run `lightjunction --version` to check the installation. If your shell cannot
+find the command, add your package manager’s executable directory to `PATH`.
+
+### GitHub installers
+
+The [latest GitHub release](https://github.com/LIghtJUNction/lightjunction/releases/latest)
+provides installers and a [manual download](#manual-download) for each supported
+platform. The installers download the matching binary, verify its SHA-256, and
+install it for the current user.
+
+#### Linux and macOS
 
 The script needs `curl`, `tar` with gzip support, `awk`, `sed`, `mktemp`, and either `sha256sum` or `shasum`.
 
@@ -23,10 +42,10 @@ The default directory is `~/.local/bin`. To inspect the script first or choose a
 
 ```sh
 curl -fsSL https://github.com/LIghtJUNction/lightjunction/releases/latest/download/install.sh -o install-lightjunction.sh &&
-sh install-lightjunction.sh --version 0.4.0 --install-dir "$HOME/.local/bin"
+sh install-lightjunction.sh --version 0.5.2 --install-dir "$HOME/.local/bin"
 ```
 
-### Windows
+#### Windows
 
 In PowerShell 5.1 or later, download the script and then run it:
 
@@ -40,7 +59,7 @@ $env:Path = "$env:LOCALAPPDATA\Programs\lightjunction\bin;$env:Path"
 The default directory is `$env:LOCALAPPDATA\Programs\lightjunction\bin`. If your system blocks unsigned scripts, use the [manual download](#manual-download). To choose a version and directory:
 
 ```powershell
-& $installer -Version 0.4.0 -InstallDir "$env:LOCALAPPDATA\Programs\lightjunction\bin"
+& $installer -Version 0.5.2 -InstallDir "$env:LOCALAPPDATA\Programs\lightjunction\bin"
 ```
 
 The examples add the default install directory to `PATH` for the current session. Both scripts leave shell profiles and persistent `PATH` settings unchanged. For a custom install directory, add that directory to your session's `PATH` before running `lightjunction`. Rerun the installer to update; a version argument accepts `MAJOR.MINOR.PATCH`, without a `v` prefix. `LIGHTJUNCTION_VERSION` and `LIGHTJUNCTION_INSTALL_DIR` provide optional defaults, with explicit arguments taking precedence.
@@ -62,24 +81,16 @@ Compute the downloaded archive's checksum with the command for your system. Thes
 
 ```sh
 # Linux
-sha256sum lightjunction-v0.4.0-x86_64-unknown-linux-musl.tar.gz
+sha256sum lightjunction-v0.5.2-x86_64-unknown-linux-musl.tar.gz
 # macOS
-shasum -a 256 lightjunction-v0.4.0-aarch64-apple-darwin.tar.gz
+shasum -a 256 lightjunction-v0.5.2-aarch64-apple-darwin.tar.gz
 ```
 
 ```powershell
-Get-FileHash .\lightjunction-v0.4.0-x86_64-pc-windows-msvc.zip -Algorithm SHA256
+Get-FileHash .\lightjunction-v0.5.2-x86_64-pc-windows-msvc.zip -Algorithm SHA256
 ```
 
 Compare the complete hash with that archive's entry in `SHA256SUMS`, then extract it and copy `lightjunction` or `lightjunction.exe` into a directory on `PATH`. The checksum manifest comes from the same GitHub release: it checks download integrity and is not an independent publisher signature. Binaries are not signed with a macOS Developer ID or Windows Authenticode certificate; macOS builds are not notarized.
-
-### Install with ASMR
-
-On Linux x86-64, use the public ASMR registry:
-
-```sh
-asmr install lightjunction
-```
 
 ### Build from source
 
@@ -91,7 +102,7 @@ asmr build
 ./build/lightjunction --version
 ```
 
-The build fetches a pinned ASMX revision into `build/`. Set `ASMX` to the path of an existing ASMX executable to use that checkout. The previous Rust release remains available as `cargo install lightjunction --locked --version 0.4.1`.
+The build fetches a pinned ASMX revision into `build/`. Set `ASMX` to the path of an existing ASMX executable to use that checkout.
 
 ### Uninstall a binary installation
 
@@ -110,7 +121,7 @@ For a custom install directory, remove the executable there. The installers crea
 ## Commands
 
 ```sh
-lightjunction
+lightjunction --help
 lightjunction keys
 lightjunction keys --json
 lightjunction encrypt age --input message.txt --output message.txt.age

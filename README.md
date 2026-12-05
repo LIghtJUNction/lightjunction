@@ -17,41 +17,6 @@
 
 I build open-source tools that are easy to inspect, run, and own. This repository is also the source for my [interactive profile](https://lightjunction.github.io/lightjunction/); the accounts and assets remain mine.
 
-## Command-line utility
-
-`lightjunction` exports bundled SSH, age, and OpenPGP public keys offline and encrypts files with locally installed `age` or `gpg`.
-
-Linux and macOS:
-
-```sh
-installer=$(mktemp) &&
-curl -fsSL https://github.com/LIghtJUNction/lightjunction/releases/latest/download/install.sh -o "$installer" &&
-sh "$installer" &&
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Windows PowerShell:
-
-```powershell
-$installer = Join-Path $env:TEMP ("lightjunction-install-{0}.ps1" -f [guid]::NewGuid())
-Invoke-WebRequest 'https://github.com/LIghtJUNction/lightjunction/releases/latest/download/install.ps1' -OutFile $installer -UseBasicParsing -ErrorAction Stop
-& $installer
-$env:Path = "$env:LOCALAPPDATA\Programs\lightjunction\bin;$env:Path"
-```
-
-The installers verify the binary checksum and use a directory owned by your user. No Rust or administrator privileges are needed. The `PATH` line applies to the current shell. Run `lightjunction` without arguments to print help and exit.
-
-```sh
-lightjunction keys ssh
-lightjunction keys age
-lightjunction keys gpg
-lightjunction keys --json
-```
-
-Command timings go to standard error by default, so redirected public-key files contain only the key material.
-
-Use a [manual download](cli/README.md#manual-download) if unsigned scripts are blocked. See the [CLI guide](cli/README.md) for commands, encryption dependencies, and building from source with ASMR and ASMX.
-
 ## Project Z
 
 A collection of small, composable Rust libraries for protocols, terminals, systems, and AI tooling. Each component has an explicit scope, with attention to runtime cost, memory use, and dependency size.
@@ -104,3 +69,32 @@ Original material uses [AUL 1.0-draft.1](LICENSE), a custom draft not approved b
 -->
 
 [Open-source project index](https://lightjunction.github.io/index/) · [Project Z documentation](https://lightjunction.github.io/project-z-site/)
+
+## Command-line utility
+
+`lightjunction` exports my bundled GhostKey SSH, [age](public/age-recipients.txt),
+and [OpenPGP](pubkey.asc) public keys and encrypts files locally.
+
+Install with uv from [PyPI](https://pypi.org/project/lightjunction/).
+
+```sh
+uv tool install lightjunction
+lightjunction --version
+```
+
+[GitHub Releases](https://github.com/LIghtJUNction/lightjunction/releases/latest)
+has installers and archives for Linux, macOS, and Windows on x86-64 and ARM64.
+For ASMR, AUR, Cargo, npm, NuGet, and manual downloads, see the
+[CLI install guide](cli/README.md#install).
+
+```sh
+lightjunction --help
+lightjunction keys ssh > lightjunction.pub
+lightjunction keys --json
+lightjunction encrypt age --input message.txt --output message.txt.age
+lightjunction encrypt gpg --input message.txt --output message.txt.gpg
+```
+
+Key export works offline. Encryption uses locally installed `age` 1.4+ or
+`gpg` from GnuPG 2.2+. See the [encryption guide](cli/README.md#encrypt-a-message)
+for file, pipe, and armored output options.

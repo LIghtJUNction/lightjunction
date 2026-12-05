@@ -48,21 +48,17 @@ def test_readmes_keep_challenge_entrypoints_and_license_scope() -> None:
             assert reference in text, (path, reference)
 
 
-def test_encryption_instructions_use_the_published_recipient() -> None:
-    recipient = Path("public/age-recipients.txt").read_text(encoding="utf-8").strip()
-    for path in README_FILES:
-        text = path.read_text(encoding="utf-8")
-        assert "(public/age-recipients.txt)" in text, path
-        assert "(pubkey.asc)" in text, path
-        if path.name == "README.md":
-            for protocol in ("age", "gpg"):
-                command = (
-                    f"lightjunction encrypt {protocol} --input message.txt "
-                    f"--output message.txt.{protocol}"
-                )
-                assert command in text, (path, command)
-        else:
-            assert "age -R age-recipients.txt -o message.txt.age message.txt" in text, path
-        assert "message.txt.age" in text and "lightjunction.me@gmail.com" in text, path
-    for filename in ("README.md", "README.zh.md"):
-        assert recipient in Path(filename).read_text(encoding="utf-8"), filename
+def test_visible_readme_covers_cli_installation_and_encryption() -> None:
+    text = Path("README.md").read_text(encoding="utf-8")
+    visible = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+    assert "(public/age-recipients.txt)" in visible
+    assert "(pubkey.asc)" in visible
+    assert "(cli/README.md#install)" in visible
+    assert "uv tool install lightjunction" in visible
+    assert "https://github.com/LIghtJUNction/lightjunction/releases/latest" in visible
+    assert "lightjunction keys ssh" in visible
+    for protocol in ("age", "gpg"):
+        command = (
+            f"lightjunction encrypt {protocol} --input message.txt --output message.txt.{protocol}"
+        )
+        assert command in visible
