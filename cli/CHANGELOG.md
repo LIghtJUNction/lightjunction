@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.5
+
+- Publish literal age encryption with `e TEXT`, email drafts, and command pipelines through the updated package channels.
+
 ## 0.5.2
 
 - Implement the operating-system adapters in ASMX assembly.
