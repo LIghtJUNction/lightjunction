@@ -33,3 +33,5 @@ lightjunction keys ssh --then email
 lightjunction e "Hello" --pipe email
 ```
 
+
+[Personal website](https://lightjunction.github.io/lightjunction/) · [age recipient](public/age-recipients.txt) · [OpenPGP public key](pubkey.asc)

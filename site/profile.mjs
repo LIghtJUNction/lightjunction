@@ -1,3 +1,5 @@
+import { mountJunction } from './junction.mjs';
+
 /** Progressive enhancements only: the profile and its links work without JS. */
 const storageKey = 'lightjunction.profile.language';
 
@@ -84,4 +86,23 @@ export function initProfile(root, browser) {
   browser.addEventListener('pagehide', clearFeedback);
 }
 
-if (typeof document !== 'undefined') initProfile(document, window);
+
+if (typeof document !== 'undefined') {
+  initProfile(document, window);
+  const choices = document.querySelector('.choices');
+  const buttons = [...choices.querySelectorAll('button')];
+  function select(selected) {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button === selected));
+      document.getElementById(button.getAttribute('aria-controls')).hidden = button !== selected;
+    }
+  }
+  buttons.forEach(button => button.addEventListener('click', () => select(button)));
+  select(buttons[0]);
+  choices.hidden = false;
+  const stage = document.querySelector('.light');
+  try {
+    stage.hidden = false;
+    mountJunction(stage, buttons);
+  } catch { stage.hidden = true; }
+}

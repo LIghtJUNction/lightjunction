@@ -9,16 +9,25 @@ const css = read('site/profile.css');
 const script = read('site/profile.mjs');
 
 test('static profile exposes identity, organizations, Project Z, and contact without JS', () => {
-  assert.match(html, /<h1\b[^>]*>I'm LightJunction<\/h1>/);
+  assert.match(html, /<h1\b[^>]*>LightJunction<span class="brand-period">\.<\/span><\/h1>/);
   for (const text of ['TokenNotIncluded', 'WeightLang', 'AstrBotDevs', 'MemDeco-WG', 'recipkg', 'Project Z']) {
     assert.ok(html.includes(text), text);
   }
   assert.match(html, /<section\b[^>]*id="organizations"/);
   assert.match(html, /<section\b[^>]*id="collections"/);
-  assert.doesNotMatch(html, /CortexFS|MagicNet|LightFlow|OniMods|LMM API/);
+  assert.doesNotMatch(html, /CortexFS|LightFlow|OniMods/);
   assert.match(html, /href="mailto:lightjunction\.me@gmail\.com"/);
   assert.doesNotMatch(html, /<canvas\b|<iframe\b|contenteditable=/i);
   assert.doesNotMatch(html, /data-build|data-scene|data-construction|scene-controls/, 'content must be visible immediately, without an animation bootstrap');
+});
+
+test('featured projects stay readable and linked before enhancement', () => {
+  for (const repo of ['ssmcp', 'MagicNet', 'motion-skills', 'zrun', 'ztty', 'ztok']) {
+    assert.ok(html.includes(`href="https://github.com/LIghtJUNction/${repo}"`));
+  }
+  for (const [, id] of html.matchAll(/aria-controls="(piece-[^"]+)"/g)) {
+    assert.ok(html.includes(`<article id="${id}">`));
+  }
 });
 
 test('new entry points exist and do not load the legacy 3D runtime', () => {
