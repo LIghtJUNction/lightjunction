@@ -1,5 +1,3 @@
-import { mountJunction } from './junction.mjs';
-
 /** Progressive enhancements only: the profile and its links work without JS. */
 const storageKey = 'lightjunction.profile.language';
 
@@ -74,9 +72,17 @@ export function initProfile(root, browser) {
     feedbackTimer = browser.setTimeout(clearFeedback, copied ? 2400 : 6500);
   });
 
-  root.addEventListener('click', event => {
-    if (menu.open && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
-  });
+  // Keep previously shared fragment links accessible inside the disclosures.
+  function revealSection() {
+    const target = root.getElementById(browser.location.hash.slice(1));
+    const panel = target?.closest('details');
+    if (panel) {
+      panel.open = true;
+      target.scrollIntoView();
+    }
+  }
+  revealSection();
+  browser.addEventListener('hashchange', revealSection);
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.open) {
       menu.open = false;
@@ -86,23 +92,4 @@ export function initProfile(root, browser) {
   browser.addEventListener('pagehide', clearFeedback);
 }
 
-
-if (typeof document !== 'undefined') {
-  initProfile(document, window);
-  const choices = document.querySelector('.choices');
-  const buttons = [...choices.querySelectorAll('button')];
-  function select(selected) {
-    for (const button of buttons) {
-      button.setAttribute('aria-pressed', String(button === selected));
-      document.getElementById(button.getAttribute('aria-controls')).hidden = button !== selected;
-    }
-  }
-  buttons.forEach(button => button.addEventListener('click', () => select(button)));
-  select(buttons[0]);
-  choices.hidden = false;
-  const stage = document.querySelector('.light');
-  try {
-    stage.hidden = false;
-    mountJunction(stage, buttons);
-  } catch { stage.hidden = true; }
-}
+if (typeof document !== 'undefined') initProfile(document, window);

@@ -9,7 +9,7 @@ const css = read('site/profile.css');
 const script = read('site/profile.mjs');
 
 test('static profile exposes identity, organizations, Project Z, and contact without JS', () => {
-  assert.match(html, /<h1\b[^>]*>Light<wbr>Junction<span class="brand-period">\.<\/span><\/h1>/);
+  assert.match(html, /<h1\b[^>]*>LightJunction<\/h1>/);
   for (const text of ['TokenNotIncluded', 'WeightLang', 'AstrBotDevs', 'MemDeco-WG', 'recipkg', 'Project Z']) {
     assert.ok(html.includes(text), text);
   }
@@ -25,9 +25,9 @@ test('featured projects stay readable and linked before enhancement', () => {
   for (const repo of ['ssmcp', 'MagicNet', 'motion-skills', 'zrun', 'ztty', 'ztok']) {
     assert.ok(html.includes(`href="https://github.com/LIghtJUNction/${repo}"`));
   }
-  for (const [, id] of html.matchAll(/aria-controls="(piece-[^"]+)"/g)) {
-    assert.ok(html.includes(`<article id="${id}">`));
-  }
+  assert.equal((html.match(/<strong>/g) || []).length, 4);
+  assert.doesNotMatch(script, /mountJunction|requestAnimationFrame|junction\.mjs/);
+  assert.match(html, /<details id="project-z">/);
 });
 
 test('new entry points exist and do not load the legacy 3D runtime', () => {
@@ -90,7 +90,7 @@ test('profile metadata uses its real deployment URL and a spacious dark theme', 
   assert.match(html, /rel="canonical" href="https:\/\/lightjunction\.github\.io\/lightjunction\/"/);
   assert.match(css, /color-scheme:\s*dark/);
   assert.match(css, /--paper:\s*#0a0a0b/);
-  assert.match(css, /max-width:\s*1240px/);
+  assert.match(css, /max-width:\s*680px/);
 });
 
 test('responsive layout, reduced motion and visible keyboard focus are explicit', () => {
@@ -170,17 +170,4 @@ test('translations use textContent and async feedback is invalidated on language
   assert.match(script, /version !== feedbackVersion/);
   assert.match(script, /无法自动复制，请选中邮箱手动复制/);
   assert.match(script, /pagehide/);
-});
-
-test('compact navigation preserves section links and sculpture controls have translations', () => {
-  for (const section of ['organizations', 'contact']) {
-    assert.ok(html.includes(`class="compact" href="#${section}"`));
-    assert.ok(css.includes(`.navigation > a[href="#${section}"]`));
-  }
-  for (const control of ['pause', 'reset']) {
-    const tag = html.match(new RegExp(`<button class="${control}"[^>]*>`))[0];
-    assert.match(tag, /hidden/);
-    assert.match(tag, /data-zh(-label)?="/);
-    assert.match(tag, /data-en(-label)?="/);
-  }
 });
