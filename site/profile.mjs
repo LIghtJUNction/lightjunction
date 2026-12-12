@@ -75,7 +75,7 @@ export function initProfile(root, browser) {
   });
 
   root.addEventListener('click', event => {
-    if (menu.open && !menu.contains(event.target)) menu.open = false;
+    if (menu.open && (!menu.contains(event.target) || event.target.closest('a'))) menu.open = false;
   });
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && menu.open) {
