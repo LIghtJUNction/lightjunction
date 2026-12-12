@@ -14,7 +14,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run test:crypto && npm run build",
-    "test:site": "node --test tests/profile.test.mjs",
+    "test:site": "node --test tests/profile.test.mjs tests/light.test.mjs",
     "test:crypto": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-timeout=30000 tests/age-crypto.test.mjs tests/public-key.test.mjs"
   },
   "dependencies": {

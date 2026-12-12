@@ -1,3 +1,5 @@
+import { mountLight } from './light.mjs';
+
 /** Progressive enhancements only: the profile and its links work without JS. */
 const storageKey = 'lightjunction.profile.language';
 
@@ -92,4 +94,7 @@ export function initProfile(root, browser) {
   browser.addEventListener('pagehide', clearFeedback);
 }
 
-if (typeof document !== 'undefined') initProfile(document, window);
+if (typeof document !== 'undefined') {
+  initProfile(document, window);
+  mountLight().catch(() => { /* Native text remains available. */ });
+}

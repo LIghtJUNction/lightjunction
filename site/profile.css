@@ -41,15 +41,13 @@ strong { font-weight: 500; color: var(--ink); }
 .icon-library { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
 .icon { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .icon.small { width: 15px; height: 15px; }
-.page { max-width: 680px; margin: auto; padding: clamp(64px, 15vh, 180px) 32px 64px; }
+.page { max-width: 680px; margin: auto; padding: clamp(52px, 10svh, 150px) 32px 64px; }
 .skip-link { position: absolute; top: -80px; }
 .skip-link:focus { top: 16px; }
-header, .email-group { display: flex; align-items: center; }
-header { justify-content: space-between; }
-h1 { font-size: clamp(32px, 5vw, 46px); font-weight: 600; line-height: 1.15; letter-spacing: -.065em; color: var(--ink); }
-.language-button { font-size: 13px; min-height: 44px; }
-#about > p { margin-top: 16px; text-wrap: pretty; }
-#work { margin-top: clamp(44px, 8vh, 80px); }
+.email-group { display: flex; align-items: center; }
+.language-button { position: absolute; top: 18px; right: 94px; min-height: 44px; font-size: 13px; }
+#about > p { margin-top: 18px; text-wrap: pretty; }
+#work { margin-top: clamp(36px, 6svh, 80px); }
 summary { list-style: none; }
 summary::-webkit-details-marker { display: none; }
 #work a, #project-z summary {
@@ -92,10 +90,39 @@ pre { overflow: auto; font-size: 12px; }
   #work { margin-top: 30px; }
   #work a, #project-z summary { padding-block: 10px; }
   footer { margin-top: 20px; padding-top: 10px; }
-  #elsewhere summary { top: 10px; }
+  #elsewhere summary, .language-button { top: 10px; }
   .page { padding-inline: 18px; }
-  h1 { font-size: 29px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Reserve the wordmark's footprint even when the optional renderer is unavailable. */
+header { position: relative; container-type: inline-size; }
+h1 {
+  color: var(--ink);
+  height: 22cqi;
+  touch-action: pan-y pinch-zoom;
+  font-weight: 545;
+  font-size: min(14vw, 96px);
+  font-size: 15.1cqi;
+  letter-spacing: -.046em;
+  line-height: 22cqi;
+  white-space: nowrap;
+}
+header canvas {
+  position: absolute;
+  pointer-events: none;
+  height: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  top: -61.36%;
+  mix-blend-mode: screen;
+}
+header.lit h1 { color: transparent; }
+header.lit h1::selection { background: transparent; }
+#about > p { position: relative; }
+@media print, (prefers-reduced-motion: reduce), (forced-colors: active) {
+  header.lit h1 { color: var(--ink); }
+  header canvas { display: none; }
 }
