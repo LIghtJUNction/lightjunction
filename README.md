@@ -35,3 +35,7 @@ lightjunction e "Hello" --pipe email
 
 
 [Personal website](https://lightjunction.github.io/lightjunction/) · [age recipient](public/age-recipients.txt) · [OpenPGP public key](pubkey.asc)
+
+<!-- readmeter:views -->
+![README](https://github.com/LIghtJUNction/gh-readmeter/releases/download/portfolio-readmeters/repo-866676324.gif)![README views (estimated)](https://img.shields.io/github/downloads/LIghtJUNction/gh-readmeter/portfolio-readmeters/repo-866676324.gif.svg?label=README+views+%28estimate%29&style=flat-square&labelColor=24292f&color=087f70&displayAssetName=false)
+<!-- /readmeter:views -->
