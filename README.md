@@ -7,7 +7,8 @@ cargo install lightjunction --locked
 npm install -g lightjunction
 dotnet tool install --global lightjunction
 asmr install lightjunction
-paru -S lightjunction
+# Arch Linux (AUR): https://aur.archlinux.org/packages/lightjunction-bin
+paru -S lightjunction-bin
 
 # Verify the installation
 lightjunction --version
