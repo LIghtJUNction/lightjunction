@@ -1,8 +1,8 @@
-[![Open to Work](https://img.shields.io/badge/Open_to_Work-2027_Campus_%7C_Full--time_%26_Internship-087f70?style=flat-square&labelColor=24292f)](https://github.com/LIghtJUNction)
+[![Open to Work](https://img.shields.io/badge/Open_to_Work-Full--time_%26_Internship-087f70?style=flat-square&labelColor=24292f)](https://github.com/LIghtJUNction)
 
-### Open to Work · Class of 2027
+### Open to Work
 
-Seeking **2027 Campus / Full-time or Internship** roles in **AI Agent / Agent Engineering**, **FDE (Forward Deployed Engineer)**, and **AI / LLM Application Development**.
+Seeking **Full-time or Internship** roles in **AI Agent / Agent Engineering**, **FDE (Forward Deployed Engineer)**, and **AI / LLM Application Development**.
 
 - Core member of [**AstrBot**](https://github.com/AstrBotDevs/AstrBot) (AI Agent framework — Python async, Tool Calling, RAG, MCP)
 - Creator & maintainer of [**SSMCP**](https://github.com/LIghtJUNction/ssmcp) (Rust/Linux cross-device MCP gateway & permission control)
