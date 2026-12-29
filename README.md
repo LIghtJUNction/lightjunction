@@ -6,7 +6,7 @@ Seeking **Full-time or Internship** roles in **AI Agent / Agent Engineering**, *
 
 - Core member of [**AstrBot**](https://github.com/AstrBotDevs/AstrBot) (AI Agent framework — Python async, Tool Calling, RAG, MCP)
 - Creator & maintainer of [**SSMCP**](https://github.com/LIghtJUNction/ssmcp) (Rust/Linux cross-device MCP gateway & permission control)
-- Contact: run `lightjunction email` or visit [Personal website](https://lightjunction.github.io/lightjunction/)
+- Feel free to reach out via email (run `lightjunction email`) or visit my [Personal website](https://lightjunction.github.io/lightjunction/).
 
 ```sh
 # Download the latest binaries from https://github.com/LIghtJUNction/lightjunction/releases/latest
